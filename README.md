@@ -7,3 +7,7 @@ La primera fila alterna cel·les negres i blanques per marcar-ne la mida. Compte
 La gravació utilitza MediaRecorder a 8 kbit/s sol·licitats. El navegador decideix el format i la taxa efectiva. Per sobre de 12.800 bytes cal gravar un fragment més curt. La compressió, els retalls i els errors de lectura poden impedir la recuperació. Conserveu el PNG original. Les dades no estan xifrades.
 
 El paisatge es genera localment. L’energia del senyal i de les diferències entre mostres consecutives modula les serralades. Les mostres determinen la paleta, el sol i les variacions de relleu. Si el navegador no pot descodificar l’àudio, els bytes del fitxer determinen el paisatge. Els colors són decoratius. Llegiu només el centre blanc o negre de cada cel·la i conserveu la resolució original.
+
+## Portada
+
+Adaptació gràfica amb IA de [178 El santuari de Queralt, des de Berga](https://commons.wikimedia.org/wiki/File:178_El_santuari_de_Queralt%2C_des_de_Berga.jpg), d’Enfo. La fotografia i la il·lustració derivada `queralt.webp` es distribueixen sota [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). La portada no conté àudio.
