@@ -1,4 +1,4 @@
-# Sonograma
+# ECHO
 
 Web estàtica en català per convertir fins a 10 segons de so en una imatge. Per a GitHub Pages, seleccioneu la branca main i la carpeta arrel. El micròfon requereix HTTPS o localhost.
 
