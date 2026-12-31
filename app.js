@@ -109,7 +109,6 @@ function example(){
   const data=new Uint8Array(2048)
   crypto.getRandomValues(data)
   paint(data)
-  $('#caption').textContent='Exemple'
 }
 
 async function encode(bytes){
@@ -126,36 +125,37 @@ function clearResult(){
   $('#result').hidden=true
   statusText.textContent=''
 }
-function mode(){
-  example()
-  $('#intro').textContent='Grava fins a 10 segons. El teu so dibuixa un paisatge. Comparteix-lo i deixa que qui el rebi descobreixi el missatge.'
-}
 function show(bytes){
   player.src=URL.createObjectURL(new Blob([bytes],{type:bytes[0]===26?'audio/webm':bytes[0]===79?'audio/ogg':'audio/mp4'}))
-  $('#caption').textContent=canvas.width+' × '+canvas.height+' px'
   $('#result').hidden=false
-  $('#actions').hidden=!file
 }
-player.onerror=()=>{if(player.hasAttribute('src'))statusText.textContent='Aquest navegador no pot reproduir el format de so.'}
-$('#info').onclick=()=>$('dialog').showModal()
-$('#instructions').innerHTML='<p>1. Grava un missatge. La capçalera conté instruccions en ASCII binari. Llegeix el centre de cada cel·la. Negre equival a 1 i blanc a 0.</p><p>2. Comparteix la imatge sencera. Tria qualitat HD si pots. Si falla, envia el PNG com a fitxer.</p><p>3. El destinatari pot donar la foto a una IA que pugui analitzar píxels i executar codi per recuperar l’àudio.</p><p>El so es processa al dispositiu. Qualsevol persona amb la imatge el pot recuperar.</p>'
+player.onerror=()=>{if(player.hasAttribute('src'))statusText.textContent='Àudio no disponible'}
+const play=$('#play')
+function playbackState(){
+  play.classList.toggle('playing',!player.paused)
+  play.setAttribute('aria-label',player.paused?'Reprodueix':'Pausa')
+}
+player.onplay=player.onpause=playbackState
+play.onclick=async()=>{
+  if(!player.paused)return player.pause()
+  try{await player.play()}catch{statusText.textContent='Àudio no disponible'}
+}
 $('#share').onclick=async()=>{
   try{await navigator.share({files:[file]})}
-  catch(e){if(e.name!=='AbortError')statusText.textContent='Desa el PNG i envia’l com a fitxer.'}
+  catch(e){if(e.name!=='AbortError')statusText.textContent='Compartició no disponible'}
 }
 const record=$('#record')
 record.onclick=async()=>{
   if(recorder?.state==='recording'){recorder.stop();return}
   if(busy)return
   busy=true
-  clearResult()
-  example()
+  statusText.textContent=''
   let stream
   const finish=()=>{
     document.body.classList.remove('recording')
     clearInterval(timer)
     stream?.getTracks().forEach(t=>t.stop())
-    record.textContent='Torna a gravar'
+    record.setAttribute('aria-label','Grava')
     busy=false
   }
   try{
@@ -168,33 +168,27 @@ record.onclick=async()=>{
       stream.getTracks().forEach(t=>t.stop())
       try{
         const bytes=new Uint8Array(await new Blob(parts).arrayBuffer())
-        if(bytes.length>12800){statusText.textContent='El so ocupa massa espai. Prova una gravació més curta.';example();return}
+        if(bytes.length>12800){statusText.textContent='Àudio massa llarg';example();return}
         if(!bytes.length)throw Error()
         file=new File([await encode(bytes)],'image.png',{type:'image/png'})
         $('#save').href=URL.createObjectURL(file)
         $('#share').hidden=!navigator.canShare?.({files:[file]})
-        statusText.textContent='Comparteix la foto sencera, preferiblement en HD.'
         show(bytes)
-      }catch{statusText.textContent='No s’ha pogut crear la imatge. Torna-ho a provar.'}
+      }catch{statusText.textContent='Imatge no disponible'}
       finally{finish()}
     }
     recorder.start()
-    record.textContent='Atura'
+    clearResult()
+    example()
+    record.setAttribute('aria-label','Atura')
+    record.style.setProperty('--remaining',100)
     document.body.classList.add('recording')
     const start=performance.now()
-    $('time').textContent='00:00'
     timer=setInterval(()=>{
-      const seconds=Math.min(limit,Math.floor((performance.now()-start)/1000))
-      $('time').textContent='00:'+String(seconds).padStart(2,'0')
+      const seconds=Math.min(limit,(performance.now()-start)/1000)
+      record.style.setProperty('--remaining',100*(1-seconds/limit))
       if(seconds>=limit && recorder.state==='recording')recorder.stop()
     },100)
-  }catch{finish();statusText.textContent='Comprova el permís del micròfon i utilitza un navegador compatible amb HTTPS.'}
+  }catch{finish();statusText.textContent='Micròfon no disponible'}
 }
-mode(false)
-
-// Decorative waveform, independent of the exported canvas.
-$('svg path').setAttribute('d', Array.from({length:110},(_,i)=>{
-  const peak=(center,width)=>Math.exp(-(((i-center)/width)**2))
-  const height=1+(24*peak(22,7)+29*peak(47,10)+16*peak(77,6)+7*peak(93,4))*(.65+.35*Math.cos(i*2.7))
-  return 'M'+(2+i*4)+' '+(32-height)+'v'+2*height
-}).join(' '))
+example()

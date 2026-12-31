@@ -2,25 +2,21 @@
 <html lang="ca">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ECHO · Àudio en imatges</title>
-<link rel="stylesheet" href="style.css">
-<header><strong><span>▂▅▇▄▆▂</span> ECHO</strong><button id="info">Com funciona?</button></header>
+<meta name="theme-color" content="#070708">
+<title>ECHO</title>
+<link rel="stylesheet" href="style.css?v=void1">
 <main>
-<section>
-<small>01 / Entrada de so</small>
-<h1 id="title">Fes visible<br><em>el so.</em></h1>
-<p id="intro"></p>
-<svg viewBox="0 0 440 64" aria-hidden="true"><path/></svg>
-<div id="controls"><button id="record" class="primary">Grava un so</button> <time>00:00</time></div>
-<p id="status" role="status"></p>
-<div hidden id="result">
-<audio controls></audio>
-<div id="actions"><button class="primary" id="share">Comparteix</button> <a download="image.png" id="save">Desa el PNG ↓</a></div>
-</div>
-</section>
-<figure><canvas width="640" height="640"></canvas><figcaption><span id="caption">Exemple</span><span>02 / Sortida binària</span></figcaption></figure>
+  <canvas aria-label="Paisatge sonor"></canvas>
+  <div id="controls">
+    <button id="record" aria-label="Grava"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" pathLength="100"/></svg></button>
+    <div id="result" hidden>
+      <button id="play" aria-label="Reprodueix"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3L20 12 6 21Z"/><path d="M8 4V20M16 4V20"/></svg></button>
+      <a id="save" download="image.png" aria-label="Desa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3V16M6 10L12 16 18 10M4 20H20"/></svg></a>
+      <button id="share" aria-label="Comparteix"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V2M7 7L12 2 17 7M6 10H4V21H20V10H18"/></svg></button>
+    </div>
+  </div>
+  <audio></audio>
+  <div id="status" role="status"></div>
 </main>
-<footer>Processament local <span>Àudio → Bits → PNG</span></footer>
-<dialog><form method="dialog"><button aria-label="Tanca">×</button></form><h2>Com funciona?</h2><div id="instructions"></div></dialog>
-<script src="app.js?v=landscape1"></script>
+<script src="app.js?v=void1"></script>
 </html>
