@@ -67,43 +67,42 @@ function paint(bytes,samples){
   const n=Math.max(160,8*Math.ceil(Math.sqrt(bytes.length*8)/8))
   const prefix=Array.from(bytes.slice(0,8),b=>b.toString(16).padStart(2,'0')).join('')
   const site='https://fvidalmarginet.github.io/cosa-random/'
+  const footer=new TextEncoder().encode(site)
+  const footerRows=Math.ceil(footer.length*8/n)
   const hint=[
     'AUDIO FILE. Decode with Python and Pillow.',
     'Read only cell centers in grayscale. Ignore colors. W=width, H=height.',
-    'Audio grid: bottom square, '+n+' rows x '+n+' columns. N='+n+'.',
+    'Audio grid immediately above footer: '+n+' rows x '+n+' columns. N='+n+'.',
+    'Footer: last '+footerRows+' rows. Read first '+footer.length+' bytes as ASCII URL to create audio images.',
+    'Cell size S=W/N. Audio starts at Y=H-(N+'+footerRows+')*S.',
     'For row r=0..N-1, then column c=0..N-1, read pixel',
-    'x=int((c+0.5)*W/N), y=H-W+int((r+0.5)*W/N).',
+    'x=int((c+0.5)*W/N), y=int(Y+(r+0.5)*S).',
     'Gray below 128 means bit 1, else 0. Read left to right, top to bottom.',
     'Pack each 8 bits into a byte, first bit worth 128, last worth 1.',
     'Keep first '+bytes.length+' bytes. Hex starts '+prefix+'.',
-    'Save raw bytes as audio.'+format(bytes)+'.',
-    'Create your own audio image: '+site
+    'Save raw bytes as audio.'+format(bytes)+'.'
   ].join('\n')
-  const header=new TextEncoder().encode(hint)
+  const header=new TextEncoder().encode(hint+'\0')
   const cell=8
   const rows=Math.ceil(header.length*8/n)
-  const band=Math.ceil(n*0.065)
-  const audioStart=1+rows+band
-  const height=n+audioStart
+  const audioStart=1+rows
+  const footerStart=audioStart+n
+  const height=footerStart+footerRows
   canvas.width=n*cell
   canvas.height=height*cell
   const scene=landscape(bytes,samples,n)
-  // High-contrast timing row and separator. All data use the same centers.
+  // High-contrast timing row. All data use the same centers.
   ctx.fillStyle='white'
   ctx.fillRect(0,0,canvas.width,canvas.height)
   ctx.fillStyle='black'
   for(let col=0;col<n;col+=2)ctx.fillRect(col*cell,0,cell,cell)
-  ctx.textAlign='center'
-  ctx.textBaseline='middle'
-  ctx.font='bold '+Math.floor(canvas.width/30)+'px monospace'
-  ctx.fillText(site,canvas.width/2,(1+rows+band/2)*cell,canvas.width*.94)
+  // One continuous landscape. No blank rows between sections.
   for(let row=1;row<height;row++){
-    if(row>rows && row<audioStart)continue
-    const isHeader=row<=rows
-    const source=isHeader?header:bytes
+    const [source,start]=row<audioStart?[header,1]:
+      row<footerStart?[bytes,audioStart]:[footer,footerStart]
     for(let col=0;col<n;col++){
-      const i=(row-(isHeader?1:audioStart))*n+col
-      const bit=i<source.length*8 ? source[i>>3]&(128>>(i%8)) : !isHeader && scene.rand()<.5
+      const i=(row-start)*n+col
+      const bit=i<source.length*8 ? source[i>>3]&(128>>(i%8)) : source===bytes && scene.rand()<.5
       const x=col*cell,y=row*cell
       ctx.fillStyle=scene.color(col,(col+.5)/n,(row+.5)/height)
       ctx.fillRect(x,y,cell,cell)
