@@ -9,22 +9,66 @@ function format(bytes){
   return 'mp4'
 }
 
-// Both grids use the same integer cell size.
-function drawGrid(bytes,columns,top){
-  const edge=i=>i*(canvas.width/columns)
-  for(let i=0;i<bytes.length*8;i++){
-    if(!(bytes[i>>3] & (128>>(i%8)))) continue
-    const col=i%columns, row=Math.floor(i/columns)
-    ctx.fillRect(edge(col),top+edge(row),edge(col+1)-edge(col),edge(row+1)-edge(row))
+// Decode a copy so the original container can still be embedded verbatim.
+async function samplesOf(bytes){
+  try{
+    const audio=new OfflineAudioContext(1,1,16000)
+    return (await audio.decodeAudioData(bytes.slice().buffer)).getChannelData(0)
+  }catch{
+    // Some mobile browsers can record containers they cannot decode here.
+    return null
   }
 }
 
-function paint(bytes){
+function landscape(bytes,samples,n){
+  let seed=2166136261
+  const mix=v=>{seed=Math.imul(seed^v,16777619)}
+  const energy=new Float32Array(n),treble=new Float32Array(n)
+  if(samples){
+    for(let i=0;i<samples.length;i++){
+      const k=Math.floor(i*n/samples.length),v=samples[i]
+      mix(Math.round(v*32767))
+      energy[k]+=v*v
+      treble[k]+=(v-(samples[i-1]||0))**2
+    }
+    for(const band of [energy,treble]){
+      const peak=Math.max(...band)||1
+      for(let i=0;i<n;i++) band[i]=Math.sqrt(band[i]/peak)
+    }
+  }else bytes.forEach(mix)
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const palettes=[
+    ['#fff0cc','#ff4218','#ffac6e','#ee532d','#95344a','#481e40','#11152e'],
+    ['#162556','#ffefbc','#9588cd','#615393','#343475','#18254d','#080f28'],
+    ['#fff1c6','#fa7941','#a2d0b1','#429c93','#116276','#16374d','#0d192b'],
+    ['#ffccaf','#fff5a0','#f68479','#c44867','#722f64','#411d54','#191634'],
+    ['#abe1ec','#fffad6','#79b7d0','#4287ad','#265581','#192955','#0d162c']
+  ]
+  const colors=palettes[Math.floor(rand()*palettes.length)]
+  const sx=.23+.54*rand(),sy=.31+.09*rand(),radius=.13+.086*rand()
+  const ridges=colors.slice(2).map((_,j)=>{
+    const phase=rand()*6.28, freq=4+rand()*6, offset=Math.floor(rand()*n)
+    const band=j%2?treble:energy
+    return Array.from({length:n},(_,i)=>{
+      const x=i/n
+      let level=0
+      for(let k=-4;k<=4;k++)level+=band[(i+k+offset+n)%n]*(5-Math.abs(k))/25
+      return .54+j*.108-.16*level+.088*Math.sin(freq*x+phase)
+        +.025*Math.cos(29*x+phase)+.009*Math.sin(87*x+phase)+.013*rand()
+    })
+  })
+  return {rand,color(col,x,y){
+    for(let j=ridges.length-1;j>=0;j--)if(y>ridges[j][col])return colors[j+2]
+    return Math.hypot(x-sx,y-sy)<radius?colors[1]:colors[0]
+  }}
+}
+
+function paint(bytes,samples){
   const n=Math.max(160,8*Math.ceil(Math.sqrt(bytes.length*8)/8))
   const prefix=Array.from(bytes.slice(0,8),b=>b.toString(16).padStart(2,'0')).join('')
   const hint=[
     'AUDIO FILE. Decode with Python and Pillow.',
-    'Use the whole image in grayscale. W=width, H=height.',
+    'Read only cell centers in grayscale. Ignore colors. W=width, H=height.',
     'Audio grid: bottom square, '+n+' rows x '+n+' columns. N='+n+'.',
     'For row r=0..N-1, then column c=0..N-1, read pixel',
     'x=int((c+0.5)*W/N), y=H-W+int((r+0.5)*W/N).',
@@ -34,17 +78,31 @@ function paint(bytes){
     'Save raw bytes as audio.'+format(bytes)+'.'
   ].join('\n')
   const header=new TextEncoder().encode(hint)
-  const cell=Math.floor(1280/n)
+  const cell=8
   const rows=Math.ceil(header.length*8/n)
-  const top=(rows+2)*cell
+  const height=n+rows+2
   canvas.width=n*cell
-  canvas.height=top+canvas.width
+  canvas.height=height*cell
+  const scene=landscape(bytes,samples,n)
+  // High-contrast timing row and separator. All data use the same centers.
   ctx.fillStyle='white'
   ctx.fillRect(0,0,canvas.width,canvas.height)
   ctx.fillStyle='black'
-  drawGrid(new Uint8Array(n/8).fill(0xaa),n,0)
-  drawGrid(header,n,cell)
-  drawGrid(bytes,n,top)
+  for(let col=0;col<n;col+=2)ctx.fillRect(col*cell,0,cell,cell)
+  for(let row=1;row<height;row++){
+    if(row===rows+1)continue
+    const isHeader=row<=rows
+    const source=isHeader?header:bytes
+    for(let col=0;col<n;col++){
+      const i=(row-(isHeader?1:rows+2))*n+col
+      const bit=i<source.length*8 ? source[i>>3]&(128>>(i%8)) : !isHeader && scene.rand()<.5
+      const x=col*cell,y=row*cell
+      ctx.fillStyle=scene.color(col,(col+.5)/n,(row+.5)/height)
+      ctx.fillRect(x,y,cell,cell)
+      ctx.fillStyle=bit?'black':'white'
+      ctx.fillRect(x+2,y+2,4,4)
+    }
+  }
 }
 
 function example(){
@@ -54,8 +112,8 @@ function example(){
   $('#caption').textContent='Exemple'
 }
 
-function encode(bytes){
-  paint(bytes)
+async function encode(bytes){
+  paint(bytes,await samplesOf(bytes))
   return new Promise(resolve=>canvas.toBlob(resolve))
 }
 
@@ -70,7 +128,7 @@ function clearResult(){
 }
 function mode(){
   example()
-  $('#intro').textContent='Grava fins a 10 segons. Comparteix el so com una imatge en blanc i negre i deixa que qui la rebi en descobreixi el missatge.'
+  $('#intro').textContent='Grava fins a 10 segons. El teu so dibuixa un paisatge. Comparteix-lo i deixa que qui el rebi descobreixi el missatge.'
 }
 function show(bytes){
   player.src=URL.createObjectURL(new Blob([bytes],{type:bytes[0]===26?'audio/webm':bytes[0]===79?'audio/ogg':'audio/mp4'}))
@@ -80,7 +138,7 @@ function show(bytes){
 }
 player.onerror=()=>{if(player.hasAttribute('src'))statusText.textContent='Aquest navegador no pot reproduir el format de so.'}
 $('#info').onclick=()=>$('dialog').showModal()
-$('#instructions').innerHTML='<p>1. Grava un missatge. La capçalera conté instruccions en ASCII binari. Cada quadradet negre és un 1 i cada quadradet blanc és un 0.</p><p>2. Comparteix la imatge sencera. Tria qualitat HD si pots. Si falla, envia el PNG com a fitxer.</p><p>3. El destinatari pot donar la foto a una IA que pugui analitzar píxels i executar codi per recuperar l’àudio.</p><p>El so es processa al dispositiu. Qualsevol persona amb la imatge el pot recuperar.</p>'
+$('#instructions').innerHTML='<p>1. Grava un missatge. La capçalera conté instruccions en ASCII binari. Llegeix el centre de cada cel·la. Negre equival a 1 i blanc a 0.</p><p>2. Comparteix la imatge sencera. Tria qualitat HD si pots. Si falla, envia el PNG com a fitxer.</p><p>3. El destinatari pot donar la foto a una IA que pugui analitzar píxels i executar codi per recuperar l’àudio.</p><p>El so es processa al dispositiu. Qualsevol persona amb la imatge el pot recuperar.</p>'
 $('#share').onclick=async()=>{
   try{await navigator.share({files:[file]})}
   catch(e){if(e.name!=='AbortError')statusText.textContent='Desa el PNG i envia’l com a fitxer.'}
