@@ -175,7 +175,9 @@ record.onclick=async()=>{
         const bytes=new Uint8Array(await new Blob(parts).arrayBuffer())
         if(bytes.length>12800){statusText.textContent='Àudio massa llarg';return}
         if(!bytes.length)throw Error()
-        file=new File([await encode(bytes)],'image.png',{type:'image/png'})
+        const id=crypto.getRandomValues(new Uint32Array(1))[0].toString().padStart(10,'0')
+        file=new File([await encode(bytes)],'IMG_'+id+'.png',{type:'image/png'})
+        $('#save').download=file.name
         $('#save').href=URL.createObjectURL(file)
         $('#share').hidden=!navigator.canShare?.({files:[file]})
         show(bytes)
