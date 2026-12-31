@@ -9,29 +9,42 @@ function format(bytes){
   return 'mp4'
 }
 
-function paint(bytes){
-  // Square grid with up to 320 columns at 4 px per bit.
-  const n=Math.max(128,8*Math.ceil(Math.sqrt(bytes.length*8)/8))
-  const cell=Math.max(2,Math.floor(1280/n))
-  const side=n*cell
-  canvas.width=side
-  const header=Math.round(side/4)
-  canvas.height=side+header
-  ctx.fillStyle='white'
-  ctx.fillRect(0,0,side,canvas.height)
-  ctx.fillStyle='black'
+// Both grids use the same integer cell size.
+function drawGrid(bytes,columns,top){
+  const edge=i=>i*(canvas.width/columns)
   for(let i=0;i<bytes.length*8;i++){
-    if(bytes[i>>3] & (128>>(i%8))){
-      ctx.fillRect(i%n*cell,header+Math.floor(i/n)*cell,cell,cell)
-    }
+    if(!(bytes[i>>3] & (128>>(i%8)))) continue
+    const col=i%columns, row=Math.floor(i/columns)
+    ctx.fillRect(edge(col),top+edge(row),edge(col+1)-edge(col),edge(row+1)-edge(row))
   }
-  const hint='Bottom '+n+'x'+n+' black=1 rows L-R MSB '+bytes.length+' bytes '+format(bytes)
-  const bits=Array.from(hint,c=>c.charCodeAt(0).toString(2).padStart(8,'0')).join('')
-  ctx.font='bold '+Math.floor(side/41)+'px monospace'
-  ctx.textAlign='center'
-  for(let i=0;i<bits.length;i+=64){
-    ctx.fillText(bits.slice(i,i+64).padEnd(64,'0'),side/2,header*(i/64+1)/8,side*.97)
-  }
+}
+
+function paint(bytes){
+  const n=Math.max(160,8*Math.ceil(Math.sqrt(bytes.length*8)/8))
+  const prefix=Array.from(bytes.slice(0,8),b=>b.toString(16).padStart(2,'0')).join('')
+  const hint=[
+    'AUDIO FILE. Decode with Python and Pillow.',
+    'Use the whole image in grayscale. W=width, H=height.',
+    'Audio grid: bottom square, '+n+' rows x '+n+' columns. N='+n+'.',
+    'For row r=0..N-1, then column c=0..N-1, read pixel',
+    'x=int((c+0.5)*W/N), y=H-W+int((r+0.5)*W/N).',
+    'Gray below 128 means bit 1, else 0. Read left to right, top to bottom.',
+    'Pack each 8 bits into a byte, first bit worth 128, last worth 1.',
+    'Keep first '+bytes.length+' bytes. Hex starts '+prefix+'.',
+    'Save raw bytes as audio.'+format(bytes)+'.'
+  ].join('\n')
+  const header=new TextEncoder().encode(hint)
+  const cell=Math.floor(1280/n)
+  const rows=Math.ceil(header.length*8/n)
+  const top=(rows+2)*cell
+  canvas.width=n*cell
+  canvas.height=top+canvas.width
+  ctx.fillStyle='white'
+  ctx.fillRect(0,0,canvas.width,canvas.height)
+  ctx.fillStyle='black'
+  drawGrid(new Uint8Array(n/8).fill(0xaa),n,0)
+  drawGrid(header,n,cell)
+  drawGrid(bytes,n,top)
 }
 
 function example(){
