@@ -66,6 +66,7 @@ function landscape(bytes,samples,n){
 function paint(bytes,samples){
   const n=Math.max(160,8*Math.ceil(Math.sqrt(bytes.length*8)/8))
   const prefix=Array.from(bytes.slice(0,8),b=>b.toString(16).padStart(2,'0')).join('')
+  const site='https://fvidalmarginet.github.io/cosa-random/'
   const hint=[
     'AUDIO FILE. Decode with Python and Pillow.',
     'Read only cell centers in grayscale. Ignore colors. W=width, H=height.',
@@ -75,12 +76,15 @@ function paint(bytes,samples){
     'Gray below 128 means bit 1, else 0. Read left to right, top to bottom.',
     'Pack each 8 bits into a byte, first bit worth 128, last worth 1.',
     'Keep first '+bytes.length+' bytes. Hex starts '+prefix+'.',
-    'Save raw bytes as audio.'+format(bytes)+'.'
+    'Save raw bytes as audio.'+format(bytes)+'.',
+    'Create your own audio image: '+site
   ].join('\n')
   const header=new TextEncoder().encode(hint)
   const cell=8
   const rows=Math.ceil(header.length*8/n)
-  const height=n+rows+2
+  const band=Math.ceil(n*0.065)
+  const audioStart=1+rows+band
+  const height=n+audioStart
   canvas.width=n*cell
   canvas.height=height*cell
   const scene=landscape(bytes,samples,n)
@@ -89,12 +93,16 @@ function paint(bytes,samples){
   ctx.fillRect(0,0,canvas.width,canvas.height)
   ctx.fillStyle='black'
   for(let col=0;col<n;col+=2)ctx.fillRect(col*cell,0,cell,cell)
+  ctx.textAlign='center'
+  ctx.textBaseline='middle'
+  ctx.font='bold '+Math.floor(canvas.width/30)+'px monospace'
+  ctx.fillText(site,canvas.width/2,(1+rows+band/2)*cell,canvas.width*.94)
   for(let row=1;row<height;row++){
-    if(row===rows+1)continue
+    if(row>rows && row<audioStart)continue
     const isHeader=row<=rows
     const source=isHeader?header:bytes
     for(let col=0;col<n;col++){
-      const i=(row-(isHeader?1:rows+2))*n+col
+      const i=(row-(isHeader?1:audioStart))*n+col
       const bit=i<source.length*8 ? source[i>>3]&(128>>(i%8)) : !isHeader && scene.rand()<.5
       const x=col*cell,y=row*cell
       ctx.fillStyle=scene.color(col,(col+.5)/n,(row+.5)/height)
