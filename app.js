@@ -98,7 +98,7 @@ record.onclick=async()=>{
         const bytes=new Uint8Array(await new Blob(parts).arrayBuffer())
         if(bytes.length>12800){statusText.textContent='El so ocupa massa espai. Prova una gravació més curta.';example();return}
         if(!bytes.length)throw Error()
-        file=new File([await encode(bytes)],'sonograma.png',{type:'image/png'})
+        file=new File([await encode(bytes)],'image.png',{type:'image/png'})
         $('#save').href=URL.createObjectURL(file)
         $('#share').hidden=!navigator.canShare?.({files:[file]})
         statusText.textContent='Comparteix la foto sencera, preferiblement en HD.'
