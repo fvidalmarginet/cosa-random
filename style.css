@@ -8,9 +8,6 @@ button,a,label{cursor:pointer;color:inherit;font:bold 16px Arial;border:none;bac
 button:hover,a:hover,label:hover{opacity:.75}
 main{gap:6vw;padding:7vh 0}
 section{flex:1}
-nav{display:inline-flex;background:#eae8df;border-radius:32px;padding:5px}
-nav button{padding:10px 24px;border-radius:28px}
-[aria-pressed=true]{background:white;box-shadow:0 2px 6px #0001}
 h1{font-size:clamp(54px,7vw,108px);letter-spacing:-.075em;line-height:.96;margin:36px 0 24px}
 p{line-height:1.5;color:#535363;max-width:420px}
 .primary{display:inline-block;background:#5538eb;color:white;border-radius:40px;padding:18px 26px}
@@ -24,7 +21,5 @@ dialog{max-width:min(480px,92vw);border:none;border-radius:18px;padding:30px}
 dialog::backdrop{background:#16163280}
 form{float:right}
 form button{padding:4px;font-size:26px}
-input{position:absolute;width:1px;opacity:0}
-label:focus-within{outline:3px solid black}
 [hidden]{display:none!important}
 @media(max-width:760px){main{display:block;padding:32px 0}figure{width:96%;margin:36px auto}header{height:74px}strong{font-size:19px}#info{font-size:14px}h1{margin:24px 0 18px}}
