@@ -81,6 +81,7 @@ record.onclick=async()=>{
   example()
   let stream
   const finish=()=>{
+    document.body.classList.remove('recording')
     clearInterval(timer)
     stream?.getTracks().forEach(t=>t.stop())
     record.textContent='Torna a gravar'
@@ -108,6 +109,7 @@ record.onclick=async()=>{
     }
     recorder.start()
     record.textContent='Atura'
+    document.body.classList.add('recording')
     const start=performance.now()
     $('time').textContent='00:00'
     timer=setInterval(()=>{
@@ -118,3 +120,10 @@ record.onclick=async()=>{
   }catch{finish();statusText.textContent='Comprova el permís del micròfon i utilitza un navegador compatible amb HTTPS.'}
 }
 mode(false)
+
+// Decorative waveform, independent of the exported canvas.
+$('svg path').setAttribute('d', Array.from({length:110},(_,i)=>{
+  const peak=(center,width)=>Math.exp(-(((i-center)/width)**2))
+  const height=1+(24*peak(22,7)+29*peak(47,10)+16*peak(77,6)+7*peak(93,4))*(.65+.35*Math.cos(i*2.7))
+  return 'M'+(2+i*4)+' '+(32-height)+'v'+2*height
+}).join(' '))

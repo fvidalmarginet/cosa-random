@@ -7,8 +7,10 @@
 <header><strong><span>▂▅▇▄▆▂</span> Sonograma</strong><button id="info">Com funciona?</button></header>
 <main>
 <section>
-<h1 id="title">Fes visible<br>el so.</h1>
+<small>01 / Entrada de so</small>
+<h1 id="title">Fes visible<br><em>el so.</em></h1>
 <p id="intro"></p>
+<svg viewBox="0 0 440 64" aria-hidden="true"><path/></svg>
 <div id="controls"><button id="record" class="primary">Grava un so</button> <time>00:00</time></div>
 <p id="status" role="status"></p>
 <div hidden id="result">
@@ -16,8 +18,9 @@
 <div id="actions"><button class="primary" id="share">Comparteix</button> <a download="image.png" id="save">Desa el PNG ↓</a></div>
 </div>
 </section>
-<figure><canvas width="640" height="640"></canvas><figcaption><span id="caption">Exemple</span><span>SONOGRAMA / 01</span></figcaption></figure>
+<figure><canvas width="640" height="640"></canvas><figcaption><span id="caption">Exemple</span><span>02 / Sortida binària</span></figcaption></figure>
 </main>
+<footer>Processament local <span>Àudio → Bits → PNG</span></footer>
 <dialog><form method="dialog"><button aria-label="Tanca">×</button></form><h2>Com funciona?</h2><div id="instructions"></div></dialog>
 <script src="app.js"></script>
 </html>
