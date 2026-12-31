@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ca">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonograma · Àudio en imatges</title>
+<link rel="stylesheet" href="style.css">
+<header><strong><span>▂▅▇▄▆▂</span> Sonograma</strong><button id="info">Com funciona?</button></header>
+<main>
+<section>
+<nav><button id="create" aria-pressed="true">Grava</button><button id="read" aria-pressed="false">Desxifra</button></nav>
+<h1 id="title">Fes visible<br>el so.</h1>
+<p id="intro"></p>
+<div id="controls"><button id="record" class="primary">Grava un so</button> <time>00:00</time></div>
+<label hidden id="upload" class="primary">Tria una imatge<input type="file" accept="image/png"></label>
+<p id="status" role="status"></p>
+<div hidden id="result">
+<audio controls></audio>
+<div id="actions"><button class="primary" id="share">Comparteix</button> <a download="sonograma.png" id="save">Desa el PNG ↓</a></div>
+</div>
+</section>
+<figure><canvas width="640" height="640"></canvas><figcaption><span id="caption">Exemple</span><span>SONOGRAMA / 01</span></figcaption></figure>
+</main>
+<dialog><form method="dialog"><button aria-label="Tanca">×</button></form><h2>Com funciona?</h2><div id="instructions"></div></dialog>
+<script src="app.js"></script>
+</html>
