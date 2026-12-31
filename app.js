@@ -105,12 +105,6 @@ function paint(bytes,samples){
   }
 }
 
-function example(){
-  const data=new Uint8Array(2048)
-  crypto.getRandomValues(data)
-  paint(data)
-}
-
 async function encode(bytes){
   paint(bytes,await samplesOf(bytes))
   return new Promise(resolve=>canvas.toBlob(resolve))
@@ -123,11 +117,15 @@ function clearResult(){
   if(file) URL.revokeObjectURL($('#save').href)
   file=null
   $('#result').hidden=true
+  $('img').hidden=false
+  canvas.hidden=true
   statusText.textContent=''
 }
 function show(bytes){
   player.src=URL.createObjectURL(new Blob([bytes],{type:bytes[0]===26?'audio/webm':bytes[0]===79?'audio/ogg':'audio/mp4'}))
   $('#result').hidden=false
+  $('img').hidden=true
+  canvas.hidden=false
 }
 player.onerror=()=>{if(player.hasAttribute('src'))statusText.textContent='Àudio no disponible'}
 const play=$('#play')
@@ -168,7 +166,7 @@ record.onclick=async()=>{
       stream.getTracks().forEach(t=>t.stop())
       try{
         const bytes=new Uint8Array(await new Blob(parts).arrayBuffer())
-        if(bytes.length>12800){statusText.textContent='Àudio massa llarg';example();return}
+        if(bytes.length>12800){statusText.textContent='Àudio massa llarg';return}
         if(!bytes.length)throw Error()
         file=new File([await encode(bytes)],'image.png',{type:'image/png'})
         $('#save').href=URL.createObjectURL(file)
@@ -179,7 +177,6 @@ record.onclick=async()=>{
     }
     recorder.start()
     clearResult()
-    example()
     record.setAttribute('aria-label','Atura')
     record.style.setProperty('--remaining',100)
     document.body.classList.add('recording')
@@ -191,4 +188,3 @@ record.onclick=async()=>{
     },100)
   }catch{finish();statusText.textContent='Micròfon no disponible'}
 }
-example()

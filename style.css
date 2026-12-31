@@ -1,8 +1,8 @@
 *{box-sizing:border-box}
 body{margin:0;background:#070708;color:#f6f3eb;min-height:100vh;min-height:100svh;display:grid;place-items:center}
 main{position:relative;padding:28px 0;display:grid;justify-items:center;gap:clamp(24px,5vh,52px)}
-canvas{display:block;width:min(84vw,55svh,540px);height:auto;transition:opacity .5s}
-.recording canvas{opacity:.42}
+img,canvas{display:block;width:min(84vw,55svh,540px);height:auto;transition:opacity .5s}
+.recording img{opacity:.42}
 #controls,#result,button,a{display:flex;align-items:center;justify-content:center}
 #controls{gap:18px}
 #result{gap:6px}
