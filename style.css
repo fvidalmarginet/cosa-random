@@ -75,3 +75,4 @@ body.turned{overflow:hidden}
 .turned.wide-box #two{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:16px}
 .turned.wide-box #surface>*:not(#particles){width:min(calc(var(--box-h)*.50),calc(var(--box-w)*.55))}
 .turned.wide-box details{flex-basis:100%}
+#preparing{font:13px monospace;display:grid;gap:10px;justify-items:center}progress{accent-color:#ff543e}

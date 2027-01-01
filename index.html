@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#070708">
 <title>ECHO</title>
-<link rel="stylesheet" href="style.css?v=turn1">
+<link rel="stylesheet" href="style.css?v=fast2">
 <main>
   <nav role="tablist" aria-label="Experiments">
     <button id="first" role="tab" aria-selected="true" aria-controls="one">Experiment 1</button>
@@ -45,6 +45,7 @@
     </details>
   </section>
   <section id="two" role="tabpanel" aria-labelledby="second" hidden>
+    <label id="preparing" hidden>Preparant la simulació… <progress max="1" value="0"></progress></label>
     <button id="surface" aria-label="Mou les pedretes">
       <img src="queralt.webp?v=3" alt="Queralt">
       <canvas hidden aria-label="Paisatge sonor"></canvas>
@@ -65,14 +66,13 @@
         <p>El navegador pot demanar permís per accedir als sensors. L’orientació indica cap on cau la gravetat dins la pantalla. L’acceleròmetre detecta les sacsejades i, quan hi ha dades de gir, el moviment del mòbil també fa girar la pila.</p>
         <p>Si els sensors no estan disponibles, arrossega el dit o el ratolí en la direcció que vulguis. Un toc dins la caixa dona un impuls diferent a cada pedra.</p>
         <h2>Què calcula la simulació?</h2>
-        <p>Cada pedra és un polígon de sis a nou costats amb mida, massa i orientació pròpies. El motor Matter.js calcula la posició, la velocitat i el gir en passos d’1/120 de segon. Quan dues pedres xoquen, la forma i el punt de contacte determinen com reboten o roden. Les quatre parets les mantenen dins la caixa.</p>
-        <p>Les ombres donen relleu a una simulació en dues dimensions. Les pedres en repòs deixen de consumir càlcul físic fins que una col·lisió o un moviment les reactiva.</p>
+        <p>Quan es carrega la pàgina, es preparen per lots les formes, les masses, els colors i les textures de les pedretes de Queralt. Si obres la caixa abans que acabi, la barra mostra la proporció de pedres preparades.</p>
+        <p>Cada pedra té entre sis i nou costats. Per calcular els xocs, el motor aproxima cada pedra amb un disc i divideix la caixa en cel·les per buscar només les veïnes. Cada 1/120 de segon actualitza la velocitat, la posició i el gir segons la inclinació, els impactes i la fricció. Quan tot el conjunt queda en repòs, el càlcul físic s’atura fins que hi ha moviment.</p>
         <p>En sortir de la pestanya, ECHO desconnecta els sensors. La simulació treballa sobre una còpia i deixa intactes la imatge original i el so.</p>
       </article>
     </details>
   </section>
 </main>
 <script src="app.js?v=voice1"></script>
-<script src="vendor/matter.min.js"></script>
-<script src="motion.js?v=fast1"></script>
+<script src="motion.js?v=fast2"></script>
 </html>

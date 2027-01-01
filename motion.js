@@ -68,30 +68,113 @@
     motionAt=now
     wake()
   }
-  const {Bodies,Body,Composite,Engine,Sleeping}=Matter
-  const width=480,step=1000/120
-  let engine,height,stones=[],accumulator=0,gravityX=0,gravityY=0
+  // World units are canvas units. Velocities are per fixed 1/120 s tick.
+  const width=480,step=1000/120,cols=14
+  let height,stones=[],accumulator=0,gravityX=0,gravityY=0
+  let bins,next,atlas,still=0,resting=false
+  const stride=2+Math.ceil(width/32)
   function disturb(power){
-    for(const stone of stones){
-      Sleeping.set(stone,false)
-      if(!power)continue
-      const angle=Math.random()*Math.PI*2
-      const speed=power*(.35+Math.random()*.65)
-      Body.setVelocity(stone,{
-        x:stone.velocity.x+Math.cos(angle)*speed,
-        y:stone.velocity.y+Math.sin(angle)*speed
-      })
-      Body.setAngularVelocity(stone,(Math.random()-.5)*speed*.07)
+    resting=false
+    still=0
+    if(power)for(const s of stones){
+      const angle=Math.random()*2*Math.PI
+      const speed=power*(.35+Math.random()*.65)*.5
+      s.vx+=Math.cos(angle)*speed
+      s.vy+=Math.sin(angle)*speed
+      s.omega+=(Math.random()-.5)*speed*.07
     }
     wake()
   }
-  // Rasterize each convex stone once. The silhouette follows its rigid body.
-  function texture(stone,rgb){
-    const sprite=document.createElement('canvas')
-    sprite.width=sprite.height=96
-    const c=sprite.getContext('2d')
-    c.translate(48,48)
-    c.scale(3,3)
+  // Normal impulse and Coulomb friction at the contact between two disks.
+  function collide(a,b){
+    const dx=b.x-a.x,dy=b.y-a.y,r=a.r+b.r
+    const d2=dx*dx+dy*dy
+    if(d2>=r*r)return
+    const d=Math.sqrt(d2)||1
+    const nx=d2?dx/d:1,ny=dy/d
+    const inv=1/(a.invMass+b.invMass)
+    const correction=(r-d)*inv*.94
+    a.x-=nx*correction*a.invMass
+    a.y-=ny*correction*a.invMass
+    b.x+=nx*correction*b.invMass
+    b.y+=ny*correction*b.invMass
+    const vx=b.vx-a.vx,vy=b.vy-a.vy
+    const closing=-(vx*nx+vy*ny)
+    if(closing<=0)return
+    const j=closing*inv*(closing>1?1.18:1)
+    const slip=vy*nx-vx*ny-a.omega*a.r-b.omega*b.r
+    const f=clamp(-slip*inv/3,j*.53)
+    const ix=nx*j-ny*f,iy=ny*j+nx*f
+    a.vx-=ix*a.invMass
+    a.vy-=iy*a.invMass
+    b.vx+=ix*b.invMass
+    b.vy+=iy*b.invMass
+    a.omega-=2*f*a.invMass/a.r
+    b.omega-=2*f*b.invMass/b.r
+  }
+  function walls(s){
+    if(s.x<s.r||s.x>width-s.r){
+      s.x=Math.max(s.r,Math.min(width-s.r,s.x))
+      if((s.x-width/2)*s.vx>0)s.vx*=-.16
+      s.vy*=.91
+    }
+    if(s.y<s.r||s.y>height-s.r){
+      s.y=Math.max(s.r,Math.min(height-s.r,s.y))
+      if((s.y-height/2)*s.vy>0)s.vy*=-.16
+      s.vx*=.91
+    }
+  }
+  function integrate(flat,kick,turn){
+    const damp=flat ? .923:.991
+    for(const s of stones){
+      const noise=kick*.014
+      const shakeX=kick?noise*(Math.random()-.5):0
+      const shakeY=kick?noise*(Math.random()-.5):0
+      s.vx=s.vx*damp+gravityX*.625+shakeX+turn*(s.y-height/2)*.00021
+      s.vy=s.vy*damp+gravityY*.625+shakeY-turn*(s.x-width/2)*.00021
+      const speed2=s.vx*s.vx+s.vy*s.vy
+      if(speed2>81){
+        const scale=9/Math.sqrt(speed2)
+        s.vx*=scale
+        s.vy*=scale
+      }
+      s.oldX=s.x; s.oldY=s.y
+      s.x+=s.vx
+      s.y+=s.vy
+      s.omega*=flat ? .9:.974
+      s.angle+=s.omega
+    }
+    // A bin is wider than any stone. Only the eight adjacent bins can touch.
+    for(let pass=0;pass<10;pass++){
+      bins.fill(-1)
+      for(let i=0;i<stones.length;i++){
+        const s=stones[i]
+        walls(s)
+        const bin=1+(s.x>>5)+stride*(1+(s.y>>5))
+        for(let k=bin-stride;k<=bin+stride;k+=stride){
+          for(let cell=k-1;cell<=k+1;cell++){
+            for(let j=bins[cell];j!==-1;j=next[j])collide(s,stones[j])
+          }
+        }
+        next[i]=bins[bin]
+        bins[bin]=i
+      }
+    }
+    let peak=0
+    for(const s of stones){
+      walls(s)
+      // Feed contact corrections back into velocity to keep stacks stable.
+      const dx=s.x-s.oldX,dy=s.y-s.oldY
+      s.vx+=.65*(dx-s.vx)
+      s.vy+=.65*(dy-s.vy)
+      peak=Math.max(peak,dx*dx+dy*dy+25*s.omega*s.omega)
+    }
+    return peak
+  }
+  function texture(c,s,rgb){
+    c.save()
+    c.translate(s.u+32,s.v+32)
+    c.scale(2,2)
     const shade=(scale,offset)=>'rgb('+rgb.map(v=>v*scale+offset).join(',')+')'
     const gradient=c.createRadialGradient(-5,-6,0,0,0,15)
     gradient.addColorStop(0,shade(1.05,42))
@@ -105,7 +188,12 @@
     c.fill()
     c.fillStyle=gradient
     c.beginPath()
-    for(const v of stone.vertices)c.lineTo(v.x-stone.position.x,v.y-stone.position.y)
+    const sides=6+Math.floor(Math.random()*4)
+    for(let i=0;i<sides;i++){
+      const a=i*2*Math.PI/sides
+      const r=s.r*(.97+.05*Math.random())
+      c.lineTo(Math.cos(a)*r,Math.sin(a)*r)
+    }
     c.closePath()
     c.fill()
     c.clip()
@@ -113,22 +201,16 @@
       c.fillStyle=i%2?'#ffffff23':'#00000023'
       c.fillRect(Math.random()*28-14,Math.random()*28-14,.75,.75)
     }
-    return sprite
+    c.restore()
   }
-  function reset(){
-    cancelAnimationFrame(frame)
-    frame=last=accumulator=gravityX=gravityY=0
-    stones=[]
-    layer.hidden=true
-    surface.classList.remove('active')
-    if(two.hidden)return
-    const src=picture.hidden?cover:picture
+  // Prepare immutable artwork in small batches. Never simulate speculative motion.
+  const label=document.querySelector('#preparing'),progress=label.querySelector('progress')
+  const jobs=new Map()
+  function prepare(src){
+    if(jobs.has(src))return jobs.get(src)
     const w=src===cover?src.naturalWidth:src.width,h=src===cover?src.naturalHeight:src.height
     if(!w||!h)return
-    height=Math.round(width*h/w)
-    layer.width=width*1.5
-    layer.height=Math.round(height*1.5)
-    const cols=14,rows=Math.round(height*cols/width)
+    const boxHeight=Math.round(width*h/w),rows=Math.round(boxHeight*cols/width)
     const palette=document.createElement('canvas')
     palette.width=cols
     palette.height=rows
@@ -136,30 +218,56 @@
     sampler.imageSmoothingQuality='high'
     sampler.drawImage(src,0,0,cols,rows)
     const colors=sampler.getImageData(0,0,cols,rows).data
-    engine=Engine.create({enableSleeping:true,positionIterations:8,velocityIterations:4})
-    engine.gravity.scale=.009
-    const wall={isStatic:true,friction:.65,restitution:.12}
-    Composite.add(engine.world,[
-      Bodies.rectangle(-32,height/2,64,height+128,wall),
-      Bodies.rectangle(width+32,height/2,64,height+128,wall),
-      Bodies.rectangle(width/2,-32,width,64,wall),
-      Bodies.rectangle(width/2,height+32,width,64,wall)
-    ])
-    for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
-      const radius=10+Math.random()*5.4
-      const stone=Bodies.polygon((col+.5)*width/cols,(row+.5)*height/rows,
-        6+Math.floor(Math.random()*4),radius,{
-          density:.002+Math.random()*.001,friction:.58,frictionStatic:1.2,
-          frictionAir:.018,restitution:.16,sleepThreshold:48,slop:.025
-        })
-      Body.scale(stone,1,.72+Math.random()*.28)
-      const i=4*(row*cols+col)
-      const rgb=Array.from(colors.slice(i,i+3),v=>Math.min(245,Math.max(42,128+(v-128)*1.5)))
-      stone.sprite=texture(stone,rgb)
-      Body.setAngle(stone,Math.random()*Math.PI)
-      stones.push(stone)
+    const sheet=document.createElement('canvas')
+    sheet.width=cols*64
+    sheet.height=rows*64
+    const ctx=sheet.getContext('2d')
+    const items=[]
+    const job={sheet,items,boxHeight,count:rows*cols}
+    jobs.set(src,job)
+    function batch(){
+      const start=performance.now()
+      do{
+        const i=items.length,col=i%cols,row=Math.floor(i/cols)
+        const r=10+Math.random()*5.4
+        const s={x:(col+.5)*width/cols,y:(row+.5)*boxHeight/rows,
+          r,invMass:1/(r*r*(.8+Math.random()*.4)),vx:0,vy:0,omega:0,
+          angle:Math.random()*6.28,u:col*64,v:row*64}
+        const rgb=Array.from(colors.slice(4*i,4*i+3),v=>Math.min(245,Math.max(42,128+(v-128)*1.5)))
+        texture(ctx,s,rgb)
+        items.push(s)
+      }while(items.length<job.count&&performance.now()-start<3)
+      if(jobs.get(src)!==job)return
+      if(!two.hidden && src===(picture.hidden?cover:picture)){
+        progress.value=items.length/job.count
+        if(items.length===job.count)reset()
+      }
+      if(items.length<job.count)setTimeout(batch,0)
     }
-    Composite.add(engine.world,stones)
+    setTimeout(batch,0)
+    return job
+  }
+  function reset(){
+    cancelAnimationFrame(frame)
+    frame=last=accumulator=gravityX=gravityY=still=0
+    resting=false
+    stones=[]
+    layer.hidden=true
+    surface.classList.remove('active')
+    if(two.hidden)return
+    const job=prepare(picture.hidden?cover:picture)
+    label.hidden=!!job&&job.items.length===job.count
+    if(!label.hidden){
+      progress.value=job?job.items.length/job.count:0
+      return
+    }
+    atlas=job.sheet
+    height=job.boxHeight
+    stones=job.items.map(item=>({...item}))
+    bins=new Int16Array(stride*(2+Math.ceil(height/32)))
+    next=new Int16Array(stones.length)
+    layer.width=width*1.5
+    layer.height=Math.round(height*1.5)
     layer.hidden=false
     surface.classList.add('active')
     wake()
@@ -174,43 +282,25 @@
     const tx=clamp(x+fx/9.81,2.4),ty=clamp(y+fy/9.81,2.4)
     const flat=Math.hypot(tx,ty)<.025
     if(flat && (gravityX||gravityY)){
+      disturb(0)
       gravityX=gravityY=0
     }else if(!flat && Math.hypot(tx-gravityX,ty-gravityY)>.016){
       gravityX=tx
       gravityY=ty
       disturb(0)
     }
-    engine.gravity.x=gravityX
-    engine.gravity.y=gravityY
     const kick=Math.max(0,burst*decay-2)
-    const turn=spin*decay
+    const turn=Math.abs(spin*decay)>.2?spin*decay:0
+    if(kick||turn)disturb(0)
+    if(resting){last=accumulator=0;return}
     while(accumulator>=step){
-      for(const s of stones){
-        // Surface drag increases as the tray lies flat.
-        s.frictionAir=flat ? .14 : .018
-        if(kick||Math.abs(turn)>.2){
-          Sleeping.set(s,false)
-          const accel=.0002*kick
-          Body.applyForce(s,s.position,{
-            x:s.mass*(accel*(Math.random()-.5)+turn*(s.position.y-height/2)*.000003),
-            y:s.mass*(accel*(Math.random()-.5)-turn*(s.position.x-width/2)*.000003)
-          })
-        }
-        // Keep travel per substep below the smallest stone diameter.
-        if(s.speed>26)Body.setSpeed(s,26)
-      }
-      Engine.update(engine,step)
-      // A dense impact can push a body through a wall between solver passes.
-      for(const s of stones){
-        const {x,y}=s.position
-        const nx=Math.max(6,Math.min(width-6,x))
-        const ny=Math.max(6,Math.min(height-6,y))
-        if(nx!==x||ny!==y){
-          Body.setPosition(s,{x:nx,y:ny})
-          Body.setVelocity(s,{x:nx===x?s.velocity.x:0,y:ny===y?s.velocity.y:0})
-        }
-      }
+      const peak=integrate(flat,kick,turn)
+      still=peak<.03?still+1:0
       accumulator-=step
+    }
+    if(still>30){
+      resting=true
+      for(const s of stones)s.vx=s.vy=s.omega=0
     }
     brush.setTransform(1.5,0,0,1.5,0,0)
     brush.fillStyle='#151619'
@@ -219,12 +309,12 @@
     brush.lineWidth=3
     brush.strokeRect(0,0,width,height)
     for(const s of stones){
-      const {x,y}=s.position
+      const {x,y}=s
       const cos=1.5*Math.cos(s.angle),sin=1.5*Math.sin(s.angle)
       brush.setTransform(cos,sin,-sin,cos,1.5*x,1.5*y)
-      brush.drawImage(s.sprite,-16,-16,32,32)
+      brush.drawImage(atlas,s.u,s.v,64,64,-16,-16,32,32)
     }
-    if(kick||Math.abs(turn)>.2||stones.some(s=>!s.isSleeping))wake()
+    if(!resting)wake()
     else last=0
   }
   function listen(on){
@@ -322,11 +412,12 @@
     swap.hidden=original.hidden
     picture.hidden=original.hidden
     cover.hidden=!picture.hidden
-    if(!original.hidden){
+    if(!original.hidden&&!jobs.has(picture)){
       picture.width=original.width
       picture.height=original.height
       picture.getContext('2d').drawImage(original,0,0)
     }
+    reset()
     waiting=true
     try{
       // Request both during the same user gesture on iOS.
@@ -334,7 +425,6 @@
         async type=>type.requestPermission?type.requestPermission():'granted'))
       if(two.hidden)return
       if(results.some(r=>r.value==='granted'))listen(true)
-      reset()
     }finally{waiting=false}
   }
   // Direct manipulation also works when motion access is unavailable.
@@ -365,7 +455,21 @@
   }
   surface.addEventListener('pointerup',release)
   surface.addEventListener('pointercancel',release)
-  cover.addEventListener('load',reset)
+  function preload(){
+    prepare(cover)
+    if(!two.hidden&&picture.hidden)reset()
+  }
+  if(cover.complete)preload()
+  else cover.addEventListener('load',preload,{once:true})
+  new MutationObserver(()=>{
+    jobs.delete(picture)
+    if(!original.hidden){
+      picture.width=original.width
+      picture.height=original.height
+      picture.getContext('2d').drawImage(original,0,0)
+      prepare(picture)
+    }
+  }).observe(original,{attributes:true,attributeFilter:['hidden']})
 
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){
