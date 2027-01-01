@@ -50,10 +50,10 @@
     // Accelerometers report opposite gravity signs on iOS and Android.
     if(g && Number.isFinite(g.x) && Number.isFinite(g.y)){
       const sample=[g.x,g.y,g.z||0]
-      const k=1-Math.exp(-Math.min(100,now-motionAt)/180)
+      const k=1-Math.exp(-Math.min(100,now-motionAt)/35)
       filtered=filtered?filtered.map((v,i)=>v+k*(sample[i]-v)):sample
       if(!Number.isFinite(a?.x))a={x:g.x-filtered[0],y:g.y-filtered[1],z:sample[2]-filtered[2]}
-      if(now-tiltAt>350){
+      if(now-tiltAt>90){
         const scale=(ios?-1:1)/9.81
         gx=clamp(-filtered[0]*scale,1)
         gy=clamp(filtered[1]*scale,1)
@@ -98,6 +98,11 @@
     gradient.addColorStop(.52,shade(.96,4))
     gradient.addColorStop(.85,shade(.66,0))
     gradient.addColorStop(1,shade(.36,0))
+    // Cache the contact shadow with the stone instead of redrawing ellipses.
+    c.fillStyle='#0007'
+    c.beginPath()
+    c.ellipse(1,2,11,9,0,0,2*Math.PI)
+    c.fill()
     c.fillStyle=gradient
     c.beginPath()
     for(const v of stone.vertices)c.lineTo(v.x-stone.position.x,v.y-stone.position.y)
@@ -121,9 +126,9 @@
     const w=src===cover?src.naturalWidth:src.width,h=src===cover?src.naturalHeight:src.height
     if(!w||!h)return
     height=Math.round(width*h/w)
-    layer.width=width*2
-    layer.height=height*2
-    const cols=15,rows=Math.round(height/32)
+    layer.width=width*1.5
+    layer.height=Math.round(height*1.5)
+    const cols=14,rows=Math.round(height*cols/width)
     const palette=document.createElement('canvas')
     palette.width=cols
     palette.height=rows
@@ -131,8 +136,8 @@
     sampler.imageSmoothingQuality='high'
     sampler.drawImage(src,0,0,cols,rows)
     const colors=sampler.getImageData(0,0,cols,rows).data
-    engine=Engine.create({enableSleeping:true,positionIterations:8,velocityIterations:6})
-    engine.gravity.scale=.0028
+    engine=Engine.create({enableSleeping:true,positionIterations:8,velocityIterations:4})
+    engine.gravity.scale=.009
     const wall={isStatic:true,friction:.65,restitution:.12}
     Composite.add(engine.world,[
       Bodies.rectangle(-32,height/2,64,height+128,wall),
@@ -141,8 +146,8 @@
       Bodies.rectangle(width/2,height+32,width,64,wall)
     ])
     for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
-      const radius=9+Math.random()*5.4
-      const stone=Bodies.polygon((col+.5)*32,(row+.5)*height/rows,
+      const radius=10+Math.random()*5.4
+      const stone=Bodies.polygon((col+.5)*width/cols,(row+.5)*height/rows,
         6+Math.floor(Math.random()*4),radius,{
           density:.002+Math.random()*.001,friction:.58,frictionStatic:1.2,
           frictionAir:.018,restitution:.16,sleepThreshold:48,slop:.025
@@ -164,13 +169,13 @@
     accumulator+=last?Math.min(50,now-last):1000/60
     last=now
     const [x,y]=drag?[drag.x,drag.y]:axes(gx,gy)
-    const decay=Math.exp(-Math.max(0,now-motionAt-30)/60)
+    const decay=Math.exp(-Math.max(0,now-motionAt-16)/24)
     const [fx,fy]=axes(ax*decay,ay*decay)
     const tx=clamp(x+fx/9.81,2.4),ty=clamp(y+fy/9.81,2.4)
-    const flat=Math.hypot(tx,ty)<.045
+    const flat=Math.hypot(tx,ty)<.025
     if(flat && (gravityX||gravityY)){
       gravityX=gravityY=0
-    }else if(!flat && Math.hypot(tx-gravityX,ty-gravityY)>.035){
+    }else if(!flat && Math.hypot(tx-gravityX,ty-gravityY)>.016){
       gravityX=tx
       gravityY=ty
       disturb(0)
@@ -185,19 +190,29 @@
         s.frictionAir=flat ? .14 : .018
         if(kick||Math.abs(turn)>.2){
           Sleeping.set(s,false)
-          const accel=.00005*kick
+          const accel=.0002*kick
           Body.applyForce(s,s.position,{
-            x:s.mass*(accel*(Math.random()-.5)+turn*(s.position.y-height/2)*.000001),
-            y:s.mass*(accel*(Math.random()-.5)-turn*(s.position.x-width/2)*.000001)
+            x:s.mass*(accel*(Math.random()-.5)+turn*(s.position.y-height/2)*.000003),
+            y:s.mass*(accel*(Math.random()-.5)-turn*(s.position.x-width/2)*.000003)
           })
         }
         // Keep travel per substep below the smallest stone diameter.
-        if(s.speed>20)Body.setSpeed(s,20)
+        if(s.speed>26)Body.setSpeed(s,26)
       }
       Engine.update(engine,step)
+      // A dense impact can push a body through a wall between solver passes.
+      for(const s of stones){
+        const {x,y}=s.position
+        const nx=Math.max(6,Math.min(width-6,x))
+        const ny=Math.max(6,Math.min(height-6,y))
+        if(nx!==x||ny!==y){
+          Body.setPosition(s,{x:nx,y:ny})
+          Body.setVelocity(s,{x:nx===x?s.velocity.x:0,y:ny===y?s.velocity.y:0})
+        }
+      }
       accumulator-=step
     }
-    brush.setTransform(2,0,0,2,0,0)
+    brush.setTransform(1.5,0,0,1.5,0,0)
     brush.fillStyle='#151619'
     brush.fillRect(0,0,width,height)
     brush.strokeStyle='#393a3b'
@@ -205,15 +220,9 @@
     brush.strokeRect(0,0,width,height)
     for(const s of stones){
       const {x,y}=s.position
-      brush.fillStyle='#0007'
-      brush.beginPath()
-      brush.ellipse(x+1,y+3,11,9,0,0,7)
-      brush.fill()
-      brush.save()
-      brush.translate(x,y)
-      brush.rotate(s.angle)
+      const cos=1.5*Math.cos(s.angle),sin=1.5*Math.sin(s.angle)
+      brush.setTransform(cos,sin,-sin,cos,1.5*x,1.5*y)
       brush.drawImage(s.sprite,-16,-16,32,32)
-      brush.restore()
     }
     if(kick||Math.abs(turn)>.2||stones.some(s=>!s.isSleeping))wake()
     else last=0
