@@ -67,12 +67,14 @@
         <p>Si els sensors no estan disponibles, arrossega el dit o el ratolí en la direcció que vulguis. Un toc dins la caixa dona un impuls diferent a cada pedra.</p>
         <h2>Què calcula la simulació?</h2>
         <p>Quan es carrega la pàgina, es preparen per lots les formes, les masses, els colors i les textures de les pedretes de Queralt. Si obres la caixa abans que acabi, la barra mostra la proporció de pedres preparades.</p>
-        <p>Cada pedra té entre sis i nou costats. Per calcular els xocs, el motor aproxima cada pedra amb un disc i divideix la caixa en cel·les per buscar només les veïnes. Cada 1/120 de segon actualitza la velocitat, la posició i el gir segons la inclinació, els impactes i la fricció. Quan tot el conjunt queda en repòs, el càlcul físic s’atura fins que hi ha moviment.</p>
+        <p>La caixa té sis cares, amb una tapa transparent. Si poses el mòbil de cara avall, les pedres cauen cap a la tapa. Quan el tornes a posar de cara amunt, cauen cap al fons. La perspectiva canvia amb la inclinació i les ombres s’eixamplen quan les pedres s’allunyen del fons.
+</p>
+        <p>El motor aproxima cada pedra amb una esfera i calcula els xocs en tres dimensions a passos d’1/120 de segon. Una graella limita la cerca de contactes a les pedres veïnes. Les pedres es dibuixen amb textures precalculades, de la més llunyana a la més propera. El gir visual es limita a l’eix perpendicular a la pantalla. Quan tot el conjunt queda en repòs, el càlcul físic s’atura fins que hi ha moviment.</p>
         <p>En sortir de la pestanya, ECHO desconnecta els sensors. La simulació treballa sobre una còpia i deixa intactes la imatge original i el so.</p>
       </article>
     </details>
   </section>
 </main>
 <script src="app.js?v=voice1"></script>
-<script src="motion.js?v=fast2"></script>
+<script src="motion.js?v=depth1"></script>
 </html>
