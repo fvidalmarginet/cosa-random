@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#070708">
 <title>ECHO</title>
-<link rel="stylesheet" href="style.css?v=motion2">
+<link rel="stylesheet" href="style.css?v=notes1">
 <main>
   <nav role="tablist" aria-label="Experiments">
     <button id="first" role="tab" aria-selected="true" aria-controls="one">Experiment 1</button>
@@ -23,6 +23,26 @@
   </div>
   <audio></audio>
   <div id="status" role="status"></div>
+    <details>
+      <summary>Com funciona?</summary>
+      <article>
+        <small>EXPERIMENT 1</small>
+        <h1>Un paisatge que es pot escoltar</h1>
+        <p>La serra de Queralt que veus al principi és una il·lustració sense so. Quan graves un missatge, la veu dibuixa un paisatge nou i queda guardada dins dels seus píxels.</p>
+        <h2>De la veu al paisatge</h2>
+        <p>Prem el cercle vermell i dona permís al micròfon. Torna’l a prémer per acabar o deixa que passin deu segons. Amb el triangle pots escoltar la veu comprimida. La fletxa desa el PNG i, si el navegador ho admet, també pots compartir-lo directament.</p>
+        <p>El navegador mesura com varia l’energia del so al llarg del temps. Aquestes variacions modulen el relleu. Els valors de les mostres també determinen els colors i la composició entre sis escenes possibles, des de dunes fins a un bosc de nit.</p>
+        <h2>Què hi ha en cada quadradet?</h2>
+        <p>El color dibuixa el paisatge. Dins de cada cel·la de 8 × 8 píxels, un quadrat central de 4 × 4 guarda un bit. El negre val 1 i el blanc val 0. La primera fila alterna els dos colors per marcar la mida de la quadrícula.</p>
+        <p>La capçalera conté instruccions en ASCII binari. A continuació hi ha el quadrat amb la gravació i, al peu, l’adreça d’aquesta web. Totes les dades són als píxels. El PNG no inclou cap còpia addicional del missatge a les metadades.</p>
+        <h2>Quanta veu hi cap?</h2>
+        <p>Codec2 comprimeix la veu en mono a 1.200 bits per segon. Deu segons de parla ocupen 1.500 bytes més 7 de capçalera del fitxer. La veu pot sonar robòtica i altres sons poden perdre detall.</p>
+        <h2>Com es recupera el missatge?</h2>
+        <p>El <a href="https://github.com/fvidalmarginet/cosa-random/blob/main/decode.py">descodificador de referència</a> llegeix els centres per files, d’esquerra a dreta i de dalt a baix. Agrupa els bits de vuit en vuit i reconstrueix el fitxer de veu. Amb FFmpeg es pot convertir a WAV.</p>
+        <p>Els codis Reed–Solomon permeten corregir fins a 16 bytes erronis per bloc. Els bytes veïns es reparteixen entre blocs per resistir millor les taques. Una suma de comprovació CRC32 ajuda a detectar errors que encara quedin.</p>
+        <p><strong>Conserva el PNG original.</strong> Si una aplicació retalla o recomprimeix la imatge, pot fer que el so sigui irrecuperable. ECHO processa la gravació al dispositiu. El missatge no està xifrat i qualsevol persona amb la imatge pot recuperar-lo.</p>
+      </article>
+    </details>
   </section>
   <section id="two" role="tabpanel" aria-labelledby="second" hidden>
     <button id="surface" aria-label="Mou les pedretes">
@@ -33,6 +53,23 @@
     <button id="swap" aria-label="Canvia de paisatge" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18l-5-5M21 16H3l5 5"/></svg>
     </button>
+    <details>
+      <summary>Com funciona?</summary>
+      <article>
+        <small>EXPERIMENT 2</small>
+        <h1>Una caixa de pedretes</h1>
+        <p>Inclina el mòbil i observa com les pedres roden cap al costat més baix. Si l’inclines en diagonal, s’apilen al racó. Quan el deixes pla, la fricció les frena i la pila es conserva.</p>
+        <h2>D’on surten les pedres?</h2>
+        <p>La imatge es divideix en quinze columnes. Cada zona dona color a una pedra. La portada de Queralt en genera 270. Si has gravat un missatge a l’Experiment 1, les dues fletxes et permeten alternar entre Queralt i el teu paisatge. Cada canvi torna a omplir la caixa.</p>
+        <h2>Com es mouen?</h2>
+        <p>El navegador pot demanar permís per accedir als sensors. L’orientació indica cap on cau la gravetat dins la pantalla. L’acceleròmetre detecta les sacsejades i, quan hi ha dades de gir, el moviment del mòbil també fa girar la pila.</p>
+        <p>Si els sensors no estan disponibles, arrossega el dit o el ratolí en la direcció que vulguis. Un toc dins la caixa dona un impuls diferent a cada pedra.</p>
+        <h2>Què calcula la simulació?</h2>
+        <p>Cada pedra és un polígon de sis a nou costats amb mida, massa i orientació pròpies. El motor Matter.js calcula la posició, la velocitat i el gir en passos d’1/120 de segon. Quan dues pedres xoquen, la forma i el punt de contacte determinen com reboten o roden. Les quatre parets les mantenen dins la caixa.</p>
+        <p>Les ombres donen relleu a una simulació en dues dimensions. Les pedres en repòs deixen de consumir càlcul físic fins que una col·lisió o un moviment les reactiva.</p>
+        <p>En sortir de la pestanya, ECHO desconnecta els sensors. La simulació treballa sobre una còpia i deixa intactes la imatge original i el so.</p>
+      </article>
+    </details>
   </section>
 </main>
 <script src="app.js?v=voice1"></script>

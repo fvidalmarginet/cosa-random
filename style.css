@@ -7,7 +7,7 @@ nav{display:flex;gap:24px}
 nav button{width:auto;height:44px;font:12px monospace;letter-spacing:.04em;border-radius:0;color:#96969a;border-bottom:1px solid transparent}
 nav [aria-selected=true]{color:white;border-color:#ff543e}
 
-img,canvas{display:block;width:min(84vw,46svh,540px);height:auto;transition:opacity .5s}
+img,canvas{display:block;width:min(84vw,42svh,540px);height:auto;transition:opacity .5s}
 .recording img{opacity:.42}
 #controls,#result,button,a{display:flex;align-items:center;justify-content:center}
 #controls{gap:18px}
@@ -23,7 +23,7 @@ svg{width:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:rou
 #record svg{position:absolute;width:64px;transform:rotate(-90deg);opacity:0}
 .recording #record svg{opacity:1;stroke-dasharray:100;stroke-dashoffset:var(--remaining,100)}
 #play:not(.playing) path:last-child,.playing path:first-child{display:none}
-#status{position:absolute;bottom:-16px;text-align:center;font:12px monospace;color:#ff998b}
+#status{color:#ff998b;font:12px monospace}
 #surface{display:block;position:relative;width:auto;height:auto;border-radius:0;background:none;touch-action:pinch-zoom;user-select:none}
 #surface img{pointer-events:none}
 #particles{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -36,4 +36,23 @@ svg{width:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:rou
   #one>canvas,#one>img{width:min(50svh,55vw)}
   #surface>*:not(#particles){width:min(50svh,55vw)}
   #controls,#result{flex-direction:column;gap:4px}
+}
+details{width:min(84vw,34rem);font:16px/1.6 system-ui,sans-serif;color:#c5c5ca}
+summary{display:flex;align-items:center;justify-content:center;gap:12px;min-height:44px;cursor:pointer;font:13px monospace;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'+';color:#ff705f;font-size:18px}
+details[open] summary::after{content:'−'}
+article{border-top:1px solid #343438;padding:24px 0 36px;margin-top:12px}
+article small{font:12px monospace;letter-spacing:.14em;color:#ff7968}
+article h1,article h2,strong{color:#f6f3eb}
+article h1{font-size:clamp(26px,5vw,36px);line-height:1.13;letter-spacing:-.04em;margin:12px 0 18px}
+article h2{font-size:19px;margin:28px 0 8px}
+article p{margin:0 0 14px}
+article a{display:inline;color:#ff998b;text-underline-offset:3px}
+#status{position:static;max-width:84vw}
+#status:empty{display:none}
+@media(orientation:landscape) and (max-height:600px){
+  section{flex-wrap:wrap;justify-content:center;max-width:95vw}
+  details{flex-basis:100%}
+  article{max-width:34rem;margin-inline:auto}
 }
