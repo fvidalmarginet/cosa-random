@@ -63,26 +63,62 @@ function landscape(bytes,samples,n){
   }}
 }
 
+// Systematic shortened RS(255,223), compatible with reedsolo.RSCodec(32).
+// The original bytes stay contiguous. Adjacent bytes use different codewords.
+const protect=(()=>{
+  function multiply(a,b){
+    let result=0
+    while(b){
+      if(b&1)result^=a
+      a=(a<<1)^((a&128)?0x11d:0)
+      b>>=1
+    }
+    return result
+  }
+  const generator=new Uint8Array(33)
+  generator[0]=1
+  let root=1
+  for(let i=1;i<=32;i++){
+    for(let j=i;j>0;j--)generator[j]^=multiply(generator[j-1],root)
+    root=multiply(root,2)
+  }
+  return data=>{
+    const blocks=Math.ceil(data.length/223)
+    const result=new Uint8Array(data.length+32*blocks)
+    result.set(data)
+    for(let j=0;j<blocks;j++){
+      const parity=new Uint8Array(32)
+      for(let i=j;i<data.length;i+=blocks){
+        const lead=data[i]^parity[0]
+        for(let k=0;k<32;k++)parity[k]=(parity[k+1]||0)^multiply(lead,generator[k+1])
+      }
+      for(let k=0;k<32;k++)result[data.length+k*blocks+j]=parity[k]
+    }
+    return result
+  }
+})()
+
 function paint(bytes,samples){
-  const n=Math.max(160,8*Math.ceil(Math.sqrt(bytes.length*8)/8))
-  const prefix=Array.from(bytes.slice(0,8),b=>b.toString(16).padStart(2,'0')).join('')
+  const audio=protect(bytes)
+  const n=Math.max(160,8*Math.ceil(Math.sqrt(audio.length*8)/8))
   const site='https://fvidalmarginet.github.io/cosa-random/'
-  const footer=new TextEncoder().encode(site)
+  const url=new TextEncoder().encode(site)
+  const footer=protect(url)
   const footerRows=Math.ceil(footer.length*8/n)
   const hint=[
-    'AUDIO FILE. Decode with Python and Pillow.',
-    'Read only cell centers in grayscale. Ignore colors. W=width, H=height.',
-    'Audio grid immediately above footer: '+n+' rows x '+n+' columns. N='+n+'.',
-    'Footer: last '+footerRows+' rows. Read first '+footer.length+' bytes as ASCII URL to create audio images.',
-    'Cell size S=W/N. Audio starts at Y=H-(N+'+footerRows+')*S.',
-    'For row r=0..N-1, then column c=0..N-1, read pixel',
-    'x=int((c+0.5)*W/N), y=int(Y+(r+0.5)*S).',
-    'Gray below 128 means bit 1, else 0. Read left to right, top to bottom.',
-    'Pack each 8 bits into a byte, first bit worth 128, last worth 1.',
-    'Keep first '+bytes.length+' bytes. Hex starts '+prefix+'.',
-    'Save raw bytes as audio.'+format(bytes)+'.'
+    'AUDIO FILE. Python Pillow. N='+n+' columns. S=width/N. Sample centers.',
+    'Gray<128 is 1, else 0. Rows left to right, top down. Pack MSB first.',
+    'Last '+footerRows+' rows: ASCII URL L='+url.length+'. Audio: NxN square just above URL.',
+    'Audio L='+bytes.length+' bytes. Save first L bytes as audio.'+format(bytes)+'. CRC32='+crc32(bytes).toString(16).padStart(8,'0')+'.',
+    'Repair each section separately: header L=669 starts at row 1 (zero based).',
+    'D=first L bytes; B=(L+222)//223; P=next 32*B bytes.',
+    'from reedsolo import RSCodec',
+    'out=bytearray(L)',
+    'for j in range(B): out[j::B]=RSCodec(32).decode(D[j::B]+P[j::B])[0]'
   ].join('\n')
-  const header=new TextEncoder().encode(hint+'\0')
+  const padded=new Uint8Array(669)
+  padded.set(new TextEncoder().encode(hint+'\0'))
+  const header=protect(padded)
   const cell=8
   const rows=Math.ceil(header.length*8/n)
   const audioStart=1+rows
@@ -99,10 +135,10 @@ function paint(bytes,samples){
   // Continuous grid across header, audio and footer.
   for(let row=1;row<height;row++){
     const [source,start]=row<audioStart?[header,1]:
-      row<footerStart?[bytes,audioStart]:[footer,footerStart]
+      row<footerStart?[audio,audioStart]:[footer,footerStart]
     for(let col=0;col<n;col++){
       const i=(row-start)*n+col
-      const bit=i<source.length*8 ? source[i>>3]&(128>>(i%8)) : source===bytes && scene.rand()<.5
+      const bit=i<source.length*8 ? source[i>>3]&(128>>(i%8)) : source===audio && scene.rand()<.5
       const x=col*cell,y=row*cell
       ctx.fillStyle=scene.color(col,(col+.5)/n,(row+.5)/height)
       ctx.fillRect(x,y,cell,cell)
@@ -110,6 +146,15 @@ function paint(bytes,samples){
       ctx.fillRect(x+2,y+2,4,4)
     }
   }
+}
+
+function crc32(data){
+  let crc=0xffffffff
+  for(const byte of data){
+    crc^=byte
+    for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)
+  }
+  return (~crc)>>>0
 }
 
 // Private, ancillary PNG chunk with the unmodified recording.
@@ -121,12 +166,7 @@ function audioChunk(bytes){
   const view=new DataView(chunk.buffer)
   view.setUint32(0,data.length-4)
   chunk.set(data,4)
-  let crc=0xffffffff
-  for(const byte of data){
-    crc^=byte
-    for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)
-  }
-  view.setUint32(chunk.length-4,~crc)
+  view.setUint32(chunk.length-4,crc32(data))
   return chunk
 }
 
