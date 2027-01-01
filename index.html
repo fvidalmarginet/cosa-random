@@ -4,8 +4,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#070708">
 <title>ECHO</title>
-<link rel="stylesheet" href="style.css?v=queralt1">
+<link rel="stylesheet" href="style.css?v=motion2">
 <main>
+  <nav role="tablist" aria-label="Experiments">
+    <button id="first" role="tab" aria-selected="true" aria-controls="one">Experiment 1</button>
+    <button id="second" role="tab" aria-selected="false" aria-controls="two" tabindex="-1">Experiment 2</button>
+  </nav>
+  <section id="one" role="tabpanel" aria-labelledby="first">
   <img src="queralt.webp?v=3" alt="La serra de Queralt en blanc i negre">
   <canvas hidden aria-label="Paisatge sonor"></canvas>
   <div id="controls">
@@ -18,6 +23,18 @@
   </div>
   <audio></audio>
   <div id="status" role="status"></div>
+  </section>
+  <section id="two" role="tabpanel" aria-labelledby="second" hidden>
+    <button id="surface" aria-label="Mou els píxels">
+      <img src="queralt.webp?v=3" alt="Queralt">
+      <canvas hidden aria-label="Paisatge sonor"></canvas>
+      <canvas id="particles" hidden aria-hidden="true"></canvas>
+    </button>
+    <button id="swap" aria-label="Canvia de paisatge" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18l-5-5M21 16H3l5 5"/></svg>
+    </button>
+  </section>
 </main>
 <script src="app.js?v=voice1"></script>
+<script src="motion.js?v=2"></script>
 </html>

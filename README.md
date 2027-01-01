@@ -27,3 +27,7 @@ Per convertir la veu recuperada a WAV amb FFmpeg amb suport de libcodec2, execut
 ## Codec2
 
 [Codec2 1.2.0](https://github.com/drowe67/codec2/tree/06d4c11e699b0351765f10398abb4f663a984f36), de David Rowe i col·laboradors, es distribueix com a mòdul WebAssembly substituïble sota la [LGPL 2.1](codec/COPYING). El [codi font](codec/source.tar.gz) inclou el directori src original. Per reconstruir el mòdul, executeu `sh build.sh` dins de codec/ amb un compilador C i Zig 0.13.0 al PATH. Només s’activa el mode 1200.
+
+## Experiment 2
+
+En obrir la segona pestanya, el navegador pot demanar permís per al moviment i l’orientació. La simulació projecta la gravetat segons la rotació de pantalla i respon a l’acceleració i al gir quan hi ha dades disponibles. També funciona amb arrossegament tàctil o ratolí. En sortir de la pestanya es desconnecten els sensors. El botó de dues fletxes alterna Queralt i una còpia del paisatge gravat durant la sessió. L’animació no modifica els píxels del PNG original.
