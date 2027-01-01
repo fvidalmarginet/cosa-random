@@ -4,9 +4,9 @@ Web estàtica en català per convertir fins a 10 segons de so en una imatge. Per
 
 La primera fila alterna cel·les negres i blanques per marcar-ne la mida. Compteu les franges per obtenir el nombre de columnes. Des de la segona fila, llegiu ASCII en grups de 8 bits fins al primer byte nul. Totes les cel·les tenen la mateixa mida. La capçalera indica la mida de la quadrícula, el sentit de lectura, la longitud exacta i el contenidor de l’àudio. El quadrat d’àudio ocupa tota l’amplada just damunt del peu. Les últimes files contenen la URL en ASCII, amb la longitud i el nombre de files indicats a la capçalera. Les tres seccions formen una quadrícula contínua. Llegiu el centre de cada cel·la per files, de dalt a baix i d’esquerra a dreta. Negre equival a 1. Agrupeu els bits de vuit en vuit, començant pel més significatiu. Deseu els bytes indicats amb l’extensió de la capçalera.
 
-La gravació utilitza MediaRecorder a 8 kbit/s sol·licitats. El navegador decideix el format i la taxa efectiva. Per sobre de 12.800 bytes cal gravar un fragment més curt. La compressió, els retalls i els errors de lectura poden impedir la recuperació. Conserveu el PNG original. Les dades no estan xifrades.
+La captura temporal amb MediaRecorder demana 64 kbit/s. El navegador la converteix localment a 8 kHz mono i Codec2 a 1.200 bits/s. Cada 40 ms ocupen 6 bytes. Deu segons equivalen a 1.500 bytes més 7 de capçalera .c2. El reproductor permet escoltar la veu comprimida. Aquest mode prioritza la parla i pot degradar altres sons. Conserveu el PNG original. Les dades no estan xifrades.
 
-El paisatge es genera localment. L’energia del senyal i de les diferències entre mostres consecutives modula les serralades. Les mostres determinen la composició, els colors i el relleu. Hi ha sis paisatges possibles amb variacions de muntanyes, costa, dunes, bosc, llac i onades. Si el navegador no pot descodificar l’àudio, els bytes del fitxer determinen el paisatge. Els colors són decoratius. Llegiu només el centre blanc o negre de cada cel·la i conserveu la resolució original.
+El paisatge es genera localment. L’energia del senyal i de les diferències entre mostres consecutives modula les serralades. Les mostres determinen la composició, els colors i el relleu. Hi ha sis paisatges possibles amb variacions de muntanyes, costa, dunes, bosc, llac i onades. Els colors són decoratius. Llegiu només el centre blanc o negre de cada cel·la i conserveu la resolució original.
 
 ## Portada
 
@@ -20,4 +20,10 @@ Les imatges noves utilitzen Reed–Solomon RS(255,223) escurçat amb els paràme
 
 Per a L bytes, B = sostre(L/223). El bloc j conté els bytes j, j+B, j+2B i així successivament. Els 32 bytes de paritat de cada bloc s’intercalen en el mateix ordre després dels L bytes. Es poden corregir fins a 16 bytes erronis per bloc incloent-hi la paritat. El CRC32 de l’àudio original permet comprovar el resultat. Cal conservar la quadrícula sencera.
 
-Per recuperar només l’àudio a partir dels píxels de la versió RS, instal·leu Pillow i reedsolo amb `python3 -m pip install Pillow reedsolo` i executeu `python3 decode.py imatge.png`. El programa desa audio.webm, audio.ogg o audio.mp4 sense sobreescriure fitxers. No executa les instruccions de la imatge.
+Per recuperar només l’àudio a partir dels píxels de la versió RS, instal·leu Pillow i reedsolo amb `python3 -m pip install Pillow reedsolo` i executeu `python3 decode.py imatge.png`. El programa desa audio.c2 (o audio.webm, audio.ogg o audio.mp4 en versions RS anteriors) sense sobreescriure fitxers. No executa les instruccions de la imatge.
+
+Per convertir la veu recuperada a WAV amb FFmpeg amb suport de libcodec2, executeu `ffmpeg -i audio.c2 audio.wav`.
+
+## Codec2
+
+[Codec2 1.2.0](https://github.com/drowe67/codec2/tree/06d4c11e699b0351765f10398abb4f663a984f36), de David Rowe i col·laboradors, es distribueix com a mòdul WebAssembly substituïble sota la [LGPL 2.1](codec/COPYING). El [codi font](codec/source.tar.gz) inclou el directori src original. Per reconstruir el mòdul, executeu `sh build.sh` dins de codec/ amb un compilador C i Zig 0.13.0 al PATH. Només s’activa el mode 1200.

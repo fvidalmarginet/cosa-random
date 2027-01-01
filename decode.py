@@ -26,7 +26,7 @@ def decode(image):
     gray = image.convert("L")
     w, h = gray.size
     # Try valid aspect ratios, even if the calibration row is damaged.
-    for n in range(160, 345, 8):
+    for n in range(112, 345, 8):
         stride = n // 8
         top = 1 + (765 + stride - 1) // stride
         footer = (77 + stride - 1) // stride
@@ -42,7 +42,7 @@ def decode(image):
                     grid[r * stride + c // 8] |= 128 >> (c % 8)
         try:
             header = repair(grid[stride:], 669)
-            match = re.search(rb'Audio L=(\d+) bytes.*audio\.(webm|ogg|mp4)\. CRC32=([0-9a-f]{8})', header)
+            match = re.search(rb'Audio L=(\d+) bytes.*audio\.(webm|ogg|mp4|c2)\. CRC32=([0-9a-f]{8})', header)
             if not match or not 1 <= int(match[1]) <= 12800:
                 continue
             start = top * stride

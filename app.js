@@ -3,21 +3,65 @@ const canvas = $('canvas'), ctx = canvas.getContext('2d')
 const statusText = $('#status'), player = $('audio')
 const limit = 10
 let recorder, timer, file, busy = false
-function format(bytes){
-  if(bytes[0]===26) return 'webm'
-  if(bytes[0]===79) return 'ogg'
-  return 'mp4'
+// Codec2 1.2.0, mode 5: 320 mono samples at 8 kHz per 48-bit frame.
+// Separate replaceable LGPL module. Source and build recipe in codec/.
+let modulePromise
+async function voice(samples){
+  if(!modulePromise){
+    modulePromise=fetch('codec/voice.wasm').then(r=>r.arrayBuffer())
+      .then(data=>WebAssembly.compile(data))
+      .catch(error=>{modulePromise=null;throw error})
+  }
+  // Fresh instance per recording so no state is shared between messages.
+  const instance=await WebAssembly.instantiate(await modulePromise,{
+    wasi_snapshot_preview1:{
+      fd_prestat_get:()=>8,fd_prestat_dir_name:()=>8,
+      proc_exit:()=>{throw Error('Codec2')},
+      random_get:(offset,size)=>{
+        crypto.getRandomValues(new Uint8Array(instance.exports.memory.buffer,offset,size))
+        return 0
+      }
+    }
+  })
+  const m=instance.exports
+  m._initialize()
+  const enc=m.codec2_create(5),dec=m.codec2_create(5)
+  const pcm=m.malloc(640),packed=m.malloc(6)
+  if(!enc||!dec||!pcm||!packed)throw Error('Codec2')
+  const frames=Math.ceil(samples.length/320)
+  const bytes=new Uint8Array(7+frames*6)
+  bytes.set([0xc0,0xde,0xc2,0,8,5,0]) // Standard .c2 header for FFmpeg.
+  const decoded=new Int16Array(frames*320)
+  const input=new Int16Array(m.memory.buffer,pcm,320)
+  const bits=new Uint8Array(m.memory.buffer,packed,6)
+  for(let f=0;f<frames;f++){
+    for(let i=0;i<320;i++){
+      input[i]=Math.max(-32768,Math.min(32767,Math.round((samples[f*320+i]||0)*32768)))
+    }
+    m.codec2_encode(enc,packed,pcm)
+    bytes.set(bits,7+f*6)
+    m.codec2_decode(dec,pcm,packed)
+    decoded.set(input,320*f)
+  }
+  return {bytes,preview:wav(decoded)}
 }
 
-// Decode a copy so the original container can still be embedded verbatim.
-async function samplesOf(bytes){
-  try{
-    const audio=new OfflineAudioContext(1,1,16000)
-    return (await audio.decodeAudioData(bytes.slice().buffer)).getChannelData(0)
-  }catch{
-    // Some mobile browsers can record containers they cannot decode here.
-    return null
-  }
+function wav(pcm){
+  const h=new DataView(new ArrayBuffer(44))
+  const tag=(i,s)=>new Uint8Array(h.buffer,i,s.length).set(new TextEncoder().encode(s))
+  tag(0,'RIFF')
+  h.setUint32(4,36+pcm.byteLength,true)
+  tag(8,'WAVEfmt ')
+  h.setUint32(16,16,true)
+  h.setUint16(20,1,true)
+  h.setUint16(22,1,true)
+  h.setUint32(24,8000,true)
+  h.setUint32(28,16000,true)
+  h.setUint16(32,2,true)
+  h.setUint16(34,16,true)
+  tag(36,'data')
+  h.setUint32(40,pcm.byteLength,true)
+  return new Blob([h.buffer,pcm],{type:'audio/wav'})
 }
 
 function landscape(bytes,samples,n){
@@ -174,7 +218,7 @@ const protect=(()=>{
 
 function paint(bytes,samples){
   const audio=protect(bytes)
-  const n=Math.max(160,8*Math.ceil(Math.sqrt(audio.length*8)/8))
+  const n=Math.max(112,8*Math.ceil(Math.sqrt(audio.length*8)/8))
   const site='https://fvidalmarginet.github.io/cosa-random/'
   const url=new TextEncoder().encode(site)
   const footer=protect(url)
@@ -183,7 +227,8 @@ function paint(bytes,samples){
     'AUDIO FILE. Python Pillow. N='+n+' columns. S=width/N. Sample centers.',
     'Gray<128 is 1, else 0. Rows left to right, top down. Pack MSB first.',
     'Last '+footerRows+' rows: ASCII URL L='+url.length+'. Audio: NxN square just above URL.',
-    'Audio L='+bytes.length+' bytes. Save first L bytes as audio.'+format(bytes)+'. CRC32='+crc32(bytes).toString(16).padStart(8,'0')+'.',
+    'Audio L='+bytes.length+' bytes. Save first L bytes as audio.c2. CRC32='+crc32(bytes).toString(16).padStart(8,'0')+'.',
+    'Codec2 1200 bps. Convert: ffmpeg -i audio.c2 audio.wav',
     'Repair each section separately: header L=669 starts at row 1 (zero based).',
     'D=first L bytes; B=(L+222)//223; P=next 32*B bytes.',
     'from reedsolo import RSCodec',
@@ -231,8 +276,8 @@ function crc32(data){
   return (~crc)>>>0
 }
 
-async function encode(bytes){
-  paint(bytes,await samplesOf(bytes))
+async function encode(bytes,samples){
+  paint(bytes,samples)
   const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
   // Keep only critical PNG chunks, dropping any browser-added metadata.
   const data=new Uint8Array(await png.arrayBuffer())
@@ -260,8 +305,8 @@ function clearResult(){
   canvas.hidden=true
   statusText.textContent=''
 }
-function show(bytes){
-  player.src=URL.createObjectURL(new Blob([bytes],{type:bytes[0]===26?'audio/webm':bytes[0]===79?'audio/ogg':'audio/mp4'}))
+function show(preview){
+  player.src=URL.createObjectURL(preview)
   $('#result').hidden=false
   $('img').hidden=true
   canvas.hidden=false
@@ -297,22 +342,24 @@ record.onclick=async()=>{
   }
   try{
     stream=await navigator.mediaDevices.getUserMedia({audio:true})
-    recorder=new MediaRecorder(stream,{audioBitsPerSecond:8000})
+    recorder=new MediaRecorder(stream,{audioBitsPerSecond:64000})
     const parts=[]
     recorder.ondataavailable=e=>parts.push(e.data)
     recorder.onstop=async()=>{
       clearInterval(timer)
       stream.getTracks().forEach(t=>t.stop())
       try{
-        const bytes=new Uint8Array(await new Blob(parts).arrayBuffer())
-        if(bytes.length>12800){statusText.textContent='Àudio massa llarg';return}
-        if(!bytes.length)throw Error()
+        const audio=new OfflineAudioContext(1,1,8000)
+        const buffer=await audio.decodeAudioData(await new Blob(parts).arrayBuffer())
+        const samples=buffer.getChannelData(0).subarray(0,8000*limit)
+        if(!samples.length)throw Error()
+        const {bytes,preview}=await voice(samples)
         const id=crypto.getRandomValues(new Uint32Array(1))[0].toString().padStart(10,'0')
-        file=new File([await encode(bytes)],'IMG_'+id+'.png',{type:'image/png'})
+        file=new File([await encode(bytes,samples)],'IMG_'+id+'.png',{type:'image/png'})
         $('#save').download=file.name
         $('#save').href=URL.createObjectURL(file)
         $('#share').hidden=!navigator.canShare?.({files:[file]})
-        show(bytes)
+        show(preview)
       }catch{statusText.textContent='Imatge no disponible'}
       finally{finish()}
     }
