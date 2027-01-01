@@ -26,8 +26,11 @@
   }
   const clamp=(v,max)=>Math.max(-max,Math.min(v,max))
   const rad=Math.PI/180
-  function axes(x,y){
-    const angle=(screen.orientation?.angle ?? window.orientation ?? 0)*rad
+  // Keep the physics world in the device frame used on entry, even if the
+  // browser swaps its viewport axes. Only pointer events use screen axes.
+  const screenAngle=()=>screen.orientation?.angle ?? window.orientation ?? 0
+  let entryAngle=0,rotation=0,locked=false
+  function axes(x,y,angle=entryAngle*rad){
     return [x*Math.cos(angle)+y*Math.sin(angle),y*Math.cos(angle)-x*Math.sin(angle)]
   }
   function wake(){
@@ -235,6 +238,38 @@
   const first=document.querySelector('#first'),second=document.querySelector('#second')
   const one=document.querySelector('#one'),two=document.querySelector('#two')
   const swap=document.querySelector('#swap'),original=one.querySelector('canvas')
+  function alignBox(){
+    if(two.hidden)return
+    const next=(screenAngle()-entryAngle+720)%360
+    if(next!==rotation)start=drag=null
+    rotation=next
+    const sideways=rotation%180!==0
+    const w=sideways?innerHeight:innerWidth
+    const h=sideways?innerWidth:innerHeight
+    const root=document.body
+    root.classList.toggle('turned',rotation!==0)
+    root.style.setProperty('--turn',-rotation+'deg')
+    root.style.setProperty('--box-w',w+'px')
+    root.style.setProperty('--box-h',h+'px')
+    root.classList.toggle('wide-box',w>h && h<=600)
+    wake()
+  }
+  async function pinBox(){
+    entryAngle=screenAngle()
+    alignBox()
+    const orientation=screen.orientation
+    if(!orientation?.lock||!orientation.type||!navigator.maxTouchPoints)return
+    try{
+      await orientation.lock(orientation.type)
+      if(two.hidden)orientation.unlock()
+      else locked=true
+    }catch{
+      // Safari and ordinary browser tabs often only allow visual compensation.
+    }
+  }
+  screen.orientation?.addEventListener?.('change',alignBox)
+  window.addEventListener('orientationchange',alignBox)
+  window.addEventListener('resize',alignBox)
   function select(secondTab){
     one.hidden=secondTab
     two.hidden=!secondTab
@@ -249,6 +284,10 @@
     start=drag=null
     listen(false)
     select(false)
+    if(locked)screen.orientation.unlock()
+    locked=false
+    rotation=0
+    document.body.classList.remove('turned','wide-box')
   }
   swap.onclick=()=>{
     picture.hidden=!picture.hidden
@@ -270,6 +309,7 @@
     if(busy||waiting||!two.hidden)return
     player.pause()
     select(true)
+    pinBox()
     swap.hidden=original.hidden
     picture.hidden=original.hidden
     cover.hidden=!picture.hidden
@@ -299,7 +339,7 @@
   })
   surface.addEventListener('pointermove',e=>{
     if(!start||e.pointerId!==start.id)return
-    const dx=e.clientX-start.x,dy=e.clientY-start.y
+    const [dx,dy]=axes(e.clientX-start.x,e.clientY-start.y,-rotation*rad)
     if(!drag && Math.hypot(dx,dy)<6)return
 
     ignoreClick=true

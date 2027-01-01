@@ -56,3 +56,22 @@ article a{display:inline;color:#ff998b;text-underline-offset:3px}
   details{flex-basis:100%}
   article{max-width:34rem;margin-inline:auto}
 }
+
+/* Keep the tray and its controls aligned with the handset after autorotation. */
+body.turned{overflow:hidden}
+.turned main{
+  position:fixed;left:50%;top:50%;
+  width:var(--box-w);height:var(--box-h);
+  transform:translate(-50%,-50%) rotate(var(--turn));
+  overflow:auto;align-content:safe center;
+  padding:18px 0;gap:clamp(16px,calc(var(--box-h)*.03),32px);
+}
+.turned nav button{height:44px}
+.turned #two{display:grid;max-width:100%;gap:inherit}
+.turned #surface>*:not(#particles){width:min(calc(var(--box-w)*.84),calc(var(--box-h)*.42),540px)}
+.turned details{width:min(calc(var(--box-w)*.84),34rem)}
+.turned.wide-box main{padding:4px;gap:4px}
+.turned.wide-box nav button{height:34px}
+.turned.wide-box #two{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:16px}
+.turned.wide-box #surface>*:not(#particles){width:min(calc(var(--box-h)*.50),calc(var(--box-w)*.55))}
+.turned.wide-box details{flex-basis:100%}
