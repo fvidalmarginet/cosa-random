@@ -44,7 +44,9 @@ function landscape(bytes,samples,n){
     ['#ffccaf','#fff5a0','#f68479','#c44867','#722f64','#411d54','#191634'],
     ['#abe1ec','#fffad6','#79b7d0','#4287ad','#265581','#192955','#0d162c']
   ]
-  const colors=palettes[Math.floor(rand()*palettes.length)]
+  const palette=Math.floor(rand()*palettes.length)
+  const scene=Math.floor(rand()*6)
+  const colors=palettes[scene===2? [0,3][palette%2] : scene===3?1 : scene===5? [2,4][palette%2] : palette]
   const sx=.23+.54*rand(),sy=.31+.09*rand(),radius=.13+.086*rand()
   const ridges=colors.slice(2).map((_,j)=>{
     const phase=rand()*6.28, freq=4+rand()*6, offset=Math.floor(rand()*n)
@@ -57,9 +59,81 @@ function landscape(bytes,samples,n){
         +.025*Math.cos(29*x+phase)+.009*Math.sin(87*x+phase)+.013*rand()
     })
   })
+  // Each scene uses its own silhouette and the same audio-derived palette.
+  const mirror=rand()<.5
+  const horizon=.48+.13*rand()
+  const phase=rand()*Math.PI*2
+  const {sin,cos,abs,hypot}=Math
+  const dunes=Array.from({length:5},(_,i)=>({
+    start:.38+i*.135, wave:3+rand()*3, angle:phase+i*2.4
+  }))
+  const pines=Array.from({length:3},(_,j)=>{
+    const line=new Float32Array(n).fill(1)
+    for(let i=0;i<n;i+=1+Math.floor(rand()*n*.04)){
+      const base=.62+.16*j+.09*sin(i/n*6+phase+j)
+      const h=.045+rand()**3*(.16+.105*j)+energy[i]*.09
+      const w=Math.ceil(n*h*.24)
+      for(let k=-w;k<=w;k++){
+        if(i+k<0 || i+k>=n)continue
+        const tip=base-h+h*abs(k)/w
+        line[i+k]=Math.min(line[i+k],base,tip+.018*rand())
+      }
+    }
+    return line
+  })
+  const stars=Array.from({length:n},()=>rand()<.28?rand()*.45:-1)
+  function ink(col,x,y){
+    const d=hypot(x-sx,y-sy)
+    const sky=d<radius?1:0
+    const level=energy[col],high=treble[col]
+    switch(scene){
+      case 0: // Folded mountain ranges
+        for(let j=4;j>=0;j--)if(y>ridges[j][col])return j+2
+        return sky
+      case 1: { // Headland and reflected sunset
+        const cliff=.16+.72*x+.05*sin(13*x+phase)-.06*level
+        if(x<.32 && y>cliff)return 6
+        if(x<.58 && y>.4+x*.32-.04*level)return 5
+        if(y<horizon)return hypot(x-.68,y-horizon+.07)<radius?1:0
+        const ripple=sin(y*178+phase)+.6*sin(y*325)
+        if(abs(x-.68+.055*ripple)<.07+.07*(y-horizon) && ripple>-.65)return 1
+        return y+.025*ripple<.7?2:y+.05*ripple<.85?3:4
+      }
+      case 2: // Wind-sculpted dunes
+        for(let j=4;j>=0;j--){
+          const {start,wave,angle}=dunes[j]
+          const u=x*wave+angle
+          if(y>start+.106*sin(u)+.03*sin(2*u)-.015*level)return Math.min(6,2+j+(cos(u)>.64?1:0))
+        }
+        return sin(29*y+phase)>.93 && y<.26?2:0
+      case 3: // Pine forest and crescent
+        for(let j=2;j>=0;j--)if(y>pines[j][col])return 4+j
+        if(y>ridges[0][col])return 2
+        if(hypot(x-sx,y-.25)<.105 && hypot(x-sx-.05,y-.22)>.095)return 1
+        return abs(y-stars[col])<.003?1:0
+      case 4: { // Snow peak mirrored in a lake
+        const u=x-.43-.09*sin(phase)
+        const z=y<.65?y:1.3-y+.022*sin(180*y+phase)
+        const slope=.19+abs(u)*.86+.018*sin(49*x)-.04*high
+        if(y>ridges[4][col])return 6
+        if(z>slope){
+          if(z<.31+.035*sin(x*46)+.085*level)return 1
+          return u>.06*sin(z*18)?5:3
+        }
+        return y>.65?2:0
+      }
+      case 5: { // Breaking waves
+        for(let j=4;j>=0;j--){
+          const u=x*(6+j)+phase+j*1.6
+          const crest=.39+j*.145+.115*sin(u+.95*sin(u))-.044*high
+          if(y>crest)return y<crest+.024 && cos(u)<.3?1:2+j
+        }
+        return 0
+      }
+    }
+  }
   return {rand,color(col,x,y){
-    for(let j=ridges.length-1;j>=0;j--)if(y>ridges[j][col])return colors[j+2]
-    return Math.hypot(x-sx,y-sy)<radius?colors[1]:colors[0]
+    return colors[ink(col,mirror?1-x:x,y)]
   }}
 }
 
