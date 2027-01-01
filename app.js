@@ -85,8 +85,7 @@ function paint(bytes,samples){
   const header=new TextEncoder().encode(hint+'\0')
   const cell=8
   const rows=Math.ceil(header.length*8/n)
-  const labelRows=Math.ceil(n/24)
-  const audioStart=1+rows+labelRows
+  const audioStart=1+rows
   const footerStart=audioStart+n
   const height=footerStart+footerRows
   canvas.width=n*cell
@@ -97,9 +96,8 @@ function paint(bytes,samples){
   ctx.fillRect(0,0,canvas.width,canvas.height)
   ctx.fillStyle='black'
   for(let col=0;col<n;col+=2)ctx.fillRect(col*cell,0,cell,cell)
-  // Keep the landscape aligned across all sections.
+  // Continuous grid across header, audio and footer.
   for(let row=1;row<height;row++){
-    if(row>rows && row<audioStart)continue
     const [source,start]=row<audioStart?[header,1]:
       row<footerStart?[bytes,audioStart]:[footer,footerStart]
     for(let col=0;col<n;col++){
@@ -112,22 +110,13 @@ function paint(bytes,samples){
       ctx.fillRect(x+2,y+2,4,4)
     }
   }
-  // Preserve the first calibration row and the ASCII header above this clue.
-  const baseline=(1+rows)*cell
-  ctx.fillStyle='#111'
-  ctx.fillRect(0,baseline,canvas.width,labelRows*cell)
-  ctx.fillStyle='white'
-  ctx.textAlign='center'
-  ctx.textBaseline='middle'
-  ctx.font='bold '+Math.floor(canvas.width/38)+'px monospace'
-  ctx.fillText('AUDIO IN PIXELS  /  '+n+' COLUMNS  /  ASCII HEADER  /  PNG: AudioBase64',
-    canvas.width/2,baseline+labelRows*cell/2,canvas.width*.96)
-  return hint
 }
 
-// Standard PNG tEXt chunks. All keys and values here are ASCII.
-function pngText(key,value){
-  const data=new TextEncoder().encode('tEXt'+key+'\0'+value)
+// Private, ancillary PNG chunk with the unmodified recording.
+function audioChunk(bytes){
+  const data=new Uint8Array(4+bytes.length)
+  data.set(new TextEncoder().encode('auDI'))
+  data.set(bytes,4)
   const chunk=new Uint8Array(data.length+8)
   const view=new DataView(chunk.buffer)
   view.setUint32(0,data.length-4)
@@ -142,15 +131,12 @@ function pngText(key,value){
 }
 
 async function encode(bytes){
-  const hint=paint(bytes,await samplesOf(bytes))
+  paint(bytes,await samplesOf(bytes))
   const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
   // PNG signature and mandatory IHDR occupy 33 bytes.
   return new Blob([
     png.slice(0,33),
-    pngText('Title','Landscape containing a recorded audio message'),
-    pngText('Description','The AudioBase64 field contains the entire recording. Standard Base64 decoding yields audio.'+format(bytes)+'. The same bytes are encoded in the pixel grid.'),
-    pngText('PixelFormat',hint),
-    pngText('AudioBase64',btoa(String.fromCharCode(...bytes))),
+    audioChunk(bytes),
     png.slice(33)
   ],{type:'image/png'})
 }
