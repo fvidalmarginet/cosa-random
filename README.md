@@ -31,3 +31,5 @@ Per convertir la veu recuperada a WAV amb FFmpeg amb suport de libcodec2, execut
 ## Experiment 2
 
 En obrir la segona pestanya, el navegador pot demanar permís per al moviment i l’orientació. La simulació projecta la gravetat segons la rotació de pantalla i respon a l’acceleració i al gir quan hi ha dades disponibles. També funciona amb arrossegament tàctil o ratolí. En sortir de la pestanya es desconnecten els sensors. El botó de dues fletxes alterna Queralt i una còpia del paisatge gravat durant la sessió. L’animació no modifica els píxels del PNG original.
+
+Les pedretes són cossos rígids convexos de 6 a 9 costats. El motor [Matter.js 0.20.0](https://github.com/liabru/matter-js) ([MIT](vendor/Matter-LICENSE.txt)) calcula els contactes, la fricció, la rotació i el rebot en passos d’1/120 s. Els colors provenen de la imatge seleccionada. Arrossegar simula la inclinació i un toc sacseja les pedretes.

@@ -8,9 +8,9 @@
   const Motion=window.DeviceMotionEvent, Orientation=window.DeviceOrientationEvent
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)
-  let active=false, waiting=false, frame=0, last=0, tiles=[]
+  let active=false, waiting=false, frame=0, last=0
   let gx=0,gy=0,ax=0,ay=0,burst=0,spin=0,tiltAt=-Infinity,motionAt=-Infinity
-  let filtered=null,activity=0,drag=null,ignoreClick=false
+  let filtered=null,drag=null,ignoreClick=false
   let accelerometer=null,sensorTimer=0,resume=false
   // Chromium devices may expose Accelerometer without DeviceMotion events.
   function fallbackSensor(){
@@ -31,7 +31,7 @@
     return [x*Math.cos(angle)+y*Math.sin(angle),y*Math.cos(angle)-x*Math.sin(angle)]
   }
   function wake(){
-    if((active||drag||activity||last) && !document.hidden && !frame && tiles.length)frame=requestAnimationFrame(draw)
+    if(!two.hidden && !document.hidden && !frame && stones.length)frame=requestAnimationFrame(draw)
   }
   function orientation(e){
     if(!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return
@@ -65,69 +65,155 @@
     motionAt=now
     wake()
   }
-  function reset(impulse=0){
+  const {Bodies,Body,Composite,Engine,Sleeping}=Matter
+  const width=480,step=1000/120
+  let engine,height,stones=[],accumulator=0,gravityX=0,gravityY=0
+  function disturb(power){
+    for(const stone of stones){
+      Sleeping.set(stone,false)
+      if(!power)continue
+      const angle=Math.random()*Math.PI*2
+      const speed=power*(.35+Math.random()*.65)
+      Body.setVelocity(stone,{
+        x:stone.velocity.x+Math.cos(angle)*speed,
+        y:stone.velocity.y+Math.sin(angle)*speed
+      })
+      Body.setAngularVelocity(stone,(Math.random()-.5)*speed*.07)
+    }
+    wake()
+  }
+  // Rasterize each convex stone once. The silhouette follows its rigid body.
+  function texture(stone,rgb){
+    const sprite=document.createElement('canvas')
+    sprite.width=sprite.height=96
+    const c=sprite.getContext('2d')
+    c.translate(48,48)
+    c.scale(3,3)
+    const shade=(scale,offset)=>'rgb('+rgb.map(v=>v*scale+offset).join(',')+')'
+    const gradient=c.createRadialGradient(-5,-6,0,0,0,15)
+    gradient.addColorStop(0,shade(1.05,42))
+    gradient.addColorStop(.52,shade(.96,4))
+    gradient.addColorStop(.85,shade(.66,0))
+    gradient.addColorStop(1,shade(.36,0))
+    c.fillStyle=gradient
+    c.beginPath()
+    for(const v of stone.vertices)c.lineTo(v.x-stone.position.x,v.y-stone.position.y)
+    c.closePath()
+    c.fill()
+    c.clip()
+    for(let i=0;i<70;i++){
+      c.fillStyle=i%2?'#ffffff23':'#00000023'
+      c.fillRect(Math.random()*28-14,Math.random()*28-14,.75,.75)
+    }
+    return sprite
+  }
+  function reset(){
     cancelAnimationFrame(frame)
-    frame=last=0
-    activity=typeof impulse==='number'?impulse:0
-    tiles=[]
+    frame=last=accumulator=gravityX=gravityY=0
+    stones=[]
     layer.hidden=true
     surface.classList.remove('active')
+    if(two.hidden)return
     const src=picture.hidden?cover:picture
-    const w=src.naturalWidth||src.width,h=src.naturalHeight||src.height
-    if(!w||!h||(!active&&!drag&&!activity))return
-    // Group small cells on slower displays while keeping every source pixel.
-    const size=src===picture?16:15
-    layer.width=w
-    layer.height=h
-    for(let y=0;y<h;y+=size)for(let x=0;x<w;x+=size){
-      const angle=Math.random()*2*Math.PI
-      tiles.push({x,y,w:Math.min(size,w-x),h:Math.min(size,h-y),u:0,v:0,dx:0,dy:0,
-        mass:.24+Math.random()**2*1.6,rx:Math.cos(angle),ry:Math.sin(angle)})
+    const w=src===cover?src.naturalWidth:src.width,h=src===cover?src.naturalHeight:src.height
+    if(!w||!h)return
+    height=Math.round(width*h/w)
+    layer.width=width*2
+    layer.height=height*2
+    const cols=15,rows=Math.round(height/32)
+    const palette=document.createElement('canvas')
+    palette.width=cols
+    palette.height=rows
+    const sampler=palette.getContext('2d')
+    sampler.imageSmoothingQuality='high'
+    sampler.drawImage(src,0,0,cols,rows)
+    const colors=sampler.getImageData(0,0,cols,rows).data
+    engine=Engine.create({enableSleeping:true,positionIterations:8,velocityIterations:6})
+    engine.gravity.scale=.0028
+    const wall={isStatic:true,friction:.65,restitution:.12}
+    Composite.add(engine.world,[
+      Bodies.rectangle(-32,height/2,64,height+128,wall),
+      Bodies.rectangle(width+32,height/2,64,height+128,wall),
+      Bodies.rectangle(width/2,-32,width,64,wall),
+      Bodies.rectangle(width/2,height+32,width,64,wall)
+    ])
+    for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+      const radius=9+Math.random()*5.4
+      const stone=Bodies.polygon((col+.5)*32,(row+.5)*height/rows,
+        6+Math.floor(Math.random()*4),radius,{
+          density:.002+Math.random()*.001,friction:.58,frictionStatic:1.2,
+          frictionAir:.018,restitution:.16,sleepThreshold:48,slop:.025
+        })
+      Body.scale(stone,1,.72+Math.random()*.28)
+      const i=4*(row*cols+col)
+      const rgb=Array.from(colors.slice(i,i+3),v=>Math.min(245,Math.max(42,128+(v-128)*1.5)))
+      stone.sprite=texture(stone,rgb)
+      Body.setAngle(stone,Math.random()*Math.PI)
+      stones.push(stone)
     }
+    Composite.add(engine.world,stones)
+    layer.hidden=false
+    surface.classList.add('active')
     wake()
   }
   function draw(now){
     frame=0
-    const dt=last?Math.min(.033,(now-last)/1000):1/60
+    accumulator+=last?Math.min(50,now-last):1000/60
     last=now
     const [x,y]=drag?[drag.x,drag.y]:axes(gx,gy)
-    const decay=Math.exp(-Math.max(0,now-motionAt-35)/65)
+    const decay=Math.exp(-Math.max(0,now-motionAt-30)/60)
     const [fx,fy]=axes(ax*decay,ay*decay)
-    const kick=Math.max(0,Math.hypot(fx,fy)+burst*decay-1)
-    activity=Math.max(activity*Math.exp(-dt*3),kick)
-    const w=layer.width,h=layer.height
-    const damping=Math.exp(-dt*6.8)
-    brush.fillStyle='#070708'
-    brush.fillRect(0,0,w,h)
-    let moving=false
-    const src=picture.hidden?cover:picture
-    for(const t of tiles){
-      const force=w*t.mass
-      const turn=spin*decay*2
-      const scatter=activity*.19
-      // Damped springs return each piece to its exact position when level.
-      t.dx=(t.dx+dt*(force*(3*x+fx*.55+scatter*t.rx)+turn*(t.y-h/2)-32*t.u))*damping
-      t.dy=(t.dy+dt*(force*(3*y+fy*.55+scatter*t.ry)-turn*(t.x-w/2)-32*t.v))*damping
-      t.u+=t.dx*dt
-      t.v+=t.dy*dt
-      if(t.x+t.u<0||t.x+t.u>w-t.w){
-        t.u=Math.max(0,Math.min(w-t.w,t.x+t.u))-t.x
-        t.dx*=-.23
-      }
-      if(t.y+t.v<0||t.y+t.v>h-t.h){
-        t.v=Math.max(0,Math.min(h-t.h,t.y+t.v))-t.y
-        t.dy*=-.23
-      }
-      if(Math.abs(t.dx)+Math.abs(t.dy)>1)moving=true
-      brush.drawImage(src,t.x,t.y,t.w,t.h,Math.round(t.x+t.u),Math.round(t.y+t.v),t.w,t.h)
+    const tx=clamp(x+fx/9.81,2.4),ty=clamp(y+fy/9.81,2.4)
+    const flat=Math.hypot(tx,ty)<.045
+    if(flat && (gravityX||gravityY)){
+      gravityX=gravityY=0
+    }else if(!flat && Math.hypot(tx-gravityX,ty-gravityY)>.035){
+      gravityX=tx
+      gravityY=ty
+      disturb(0)
     }
-    layer.hidden=false
-    surface.classList.add('active')
-    if(moving||activity>.05)wake()
-    else {
-      last=0
-      if(!active&&!drag)reset()
+    engine.gravity.x=gravityX
+    engine.gravity.y=gravityY
+    const kick=Math.max(0,burst*decay-2)
+    const turn=spin*decay
+    while(accumulator>=step){
+      for(const s of stones){
+        // Surface drag increases as the tray lies flat.
+        s.frictionAir=flat ? .14 : .018
+        if(kick||Math.abs(turn)>.2){
+          Sleeping.set(s,false)
+          const accel=.00005*kick
+          Body.applyForce(s,s.position,{
+            x:s.mass*(accel*(Math.random()-.5)+turn*(s.position.y-height/2)*.000001),
+            y:s.mass*(accel*(Math.random()-.5)-turn*(s.position.x-width/2)*.000001)
+          })
+        }
+        // Keep travel per substep below the smallest stone diameter.
+        if(s.speed>20)Body.setSpeed(s,20)
+      }
+      Engine.update(engine,step)
+      accumulator-=step
     }
+    brush.setTransform(2,0,0,2,0,0)
+    brush.fillStyle='#151619'
+    brush.fillRect(0,0,width,height)
+    brush.strokeStyle='#393a3b'
+    brush.lineWidth=3
+    brush.strokeRect(0,0,width,height)
+    for(const s of stones){
+      const {x,y}=s.position
+      brush.fillStyle='#0007'
+      brush.beginPath()
+      brush.ellipse(x+1,y+3,11,9,0,0,7)
+      brush.fill()
+      brush.save()
+      brush.translate(x,y)
+      brush.rotate(s.angle)
+      brush.drawImage(s.sprite,-16,-16,32,32)
+      brush.restore()
+    }
+    if(kick||Math.abs(turn)>.2||stones.some(s=>!s.isSleeping))wake()
+    else last=0
   }
   function listen(on){
     clearTimeout(sensorTimer)
@@ -142,7 +228,9 @@
     filtered=null
     gx=gy=ax=ay=spin=burst=0
     motionAt=tiltAt=-Infinity
-    reset()
+    cancelAnimationFrame(frame)
+    frame=last=0
+    if(on)wake()
   }
   const first=document.querySelector('#first'),second=document.querySelector('#second')
   const one=document.querySelector('#one'),two=document.querySelector('#two')
@@ -165,10 +253,10 @@
   swap.onclick=()=>{
     picture.hidden=!picture.hidden
     cover.hidden=!picture.hidden
-    reset(10)
+    reset()
   }
   surface.onclick=()=>{
-    if(!ignoreClick)reset(18)
+    if(!ignoreClick)disturb(11)
     ignoreClick=false
   }
   document.querySelector('nav').onkeydown=e=>{
@@ -197,7 +285,7 @@
         async type=>type.requestPermission?type.requestPermission():'granted'))
       if(two.hidden)return
       if(results.some(r=>r.value==='granted'))listen(true)
-      if(!matchMedia('(prefers-reduced-motion: reduce)').matches)reset(10)
+      reset()
     }finally{waiting=false}
   }
   // Direct manipulation also works when motion access is unavailable.
@@ -217,7 +305,7 @@
     ignoreClick=true
     const scale=Math.max(40,surface.clientWidth*.22)
     drag={x:clamp(dx/scale,1.8),y:clamp(dy/scale,1.8)}
-    if(!tiles.length)reset()
+    if(!stones.length)reset()
     wake()
   })
   function release(e){
