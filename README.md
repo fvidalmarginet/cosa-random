@@ -12,7 +12,7 @@ El paisatge es genera localment. L’energia del senyal i de les diferències en
 
 Adaptació gràfica amb IA de [178 El santuari de Queralt, des de Berga](https://commons.wikimedia.org/wiki/File:178_El_santuari_de_Queralt%2C_des_de_Berga.jpg), d’Enfo. La fotografia i la il·lustració derivada `queralt.webp` es distribueixen sota [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). La portada no conté àudio.
 
-El PNG original també conté una còpia completa de la gravació dins del bloc binari privat `auDI`, sense camps de text afegits. Les aplicacions que recomprimeixen les fotos poden eliminar aquest bloc i malmetre els bits. Qualsevol persona amb el PNG pot accedir a la gravació.
+El PNG exportat només conté els blocs essencials de la imatge. L’àudio, les instruccions, la URL i la redundància es codifiquen exclusivament als píxels. Qualsevol persona amb la imatge pot recuperar la gravació.
 
 ## Correcció d’errors
 
@@ -20,4 +20,4 @@ Les imatges noves utilitzen Reed–Solomon RS(255,223) escurçat amb els paràme
 
 Per a L bytes, B = sostre(L/223). El bloc j conté els bytes j, j+B, j+2B i així successivament. Els 32 bytes de paritat de cada bloc s’intercalen en el mateix ordre després dels L bytes. Es poden corregir fins a 16 bytes erronis per bloc incloent-hi la paritat. El CRC32 de l’àudio original permet comprovar el resultat. Cal conservar la quadrícula sencera.
 
-Per recuperar només l’àudio a partir dels píxels de la versió RS, instal·leu Pillow i reedsolo amb `python3 -m pip install Pillow reedsolo` i executeu `python3 decode.py imatge.png`. El programa desa audio.webm, audio.ogg o audio.mp4 sense sobreescriure fitxers. No necessita el bloc auDI i no executa les instruccions de la imatge.
+Per recuperar només l’àudio a partir dels píxels de la versió RS, instal·leu Pillow i reedsolo amb `python3 -m pip install Pillow reedsolo` i executeu `python3 decode.py imatge.png`. El programa desa audio.webm, audio.ogg o audio.mp4 sense sobreescriure fitxers. No executa les instruccions de la imatge.

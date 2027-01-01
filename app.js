@@ -157,28 +157,22 @@ function crc32(data){
   return (~crc)>>>0
 }
 
-// Private, ancillary PNG chunk with the unmodified recording.
-function audioChunk(bytes){
-  const data=new Uint8Array(4+bytes.length)
-  data.set(new TextEncoder().encode('auDI'))
-  data.set(bytes,4)
-  const chunk=new Uint8Array(data.length+8)
-  const view=new DataView(chunk.buffer)
-  view.setUint32(0,data.length-4)
-  chunk.set(data,4)
-  view.setUint32(chunk.length-4,crc32(data))
-  return chunk
-}
-
 async function encode(bytes){
   paint(bytes,await samplesOf(bytes))
   const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
-  // PNG signature and mandatory IHDR occupy 33 bytes.
-  return new Blob([
-    png.slice(0,33),
-    audioChunk(bytes),
-    png.slice(33)
-  ],{type:'image/png'})
+  // Keep only critical PNG chunks, dropping any browser-added metadata.
+  const data=new Uint8Array(await png.arrayBuffer())
+  const view=new DataView(data.buffer)
+  const parts=[data.subarray(0,8)]
+  for(let offset=8;offset+12<=data.length;){
+    const end=offset+12+view.getUint32(offset)
+    if(end>data.length)break
+    const type=String.fromCharCode(...data.subarray(offset+4,offset+8))
+    if(['IHDR','PLTE','IDAT','IEND'].includes(type))parts.push(data.subarray(offset,end))
+    if(type==='IEND')return new Blob(parts,{type:'image/png'})
+    offset=end
+  }
+  throw Error('PNG incomplet')
 }
 
 function clearResult(){
